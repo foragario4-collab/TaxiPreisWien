@@ -263,7 +263,7 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 @keyframes drop{from{transform:translateY(-120%)}}
 .order-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:rgba(255,255,255,.65)}
 .order-h b{color:var(--taxi)}
-.order-eta{font-size:30px;font-weight:800;margin:6px 0 2px}
+.order-eta{font-size:30px;font-weight:800;margin:-40px 60px 4px 0}
 .order-adr{font-size:16px;font-weight:600;line-height:1.35}
 .order-adr small{display:block;color:rgba(255,255,255,.6);font-weight:500;font-size:13.5px;margin-top:2px}
 .order-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden;margin:14px 0 12px}
@@ -532,7 +532,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 </div>
 
 <div class="order" id="order" role="dialog" aria-label="Neuer Auftrag">
-  <div class="order-h"><span><b>Neuer Auftrag</b></span><button class="order-x" id="orderNo" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="order-h"><span></span><button class="order-x" id="orderNo" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="order-eta" id="orderEta">– Min. entfernt</div>
   <div class="order-adr" id="orderPick">–<small id="orderPickSub"></small></div>
   <div class="order-adr" style="margin-top:8px;color:rgba(255,255,255,.8)">→ <span id="orderDest">–</span></div>
@@ -1592,7 +1592,7 @@ function onPos(pos){
   $('navIns').textContent=instr(st);
   const sec=NAV.dur*(remain/NAV.total);
   $('navEta').textContent=new Date(Date.now()+sec*1000).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'});
-  $('navRest').textContent='Ankunft · '+Math.max(1,Math.round(sec/60))+' min · '+kmTxt(remain/1000);
+  $('navRest').textContent=NAV.pickup?Math.max(1,Math.round(sec/60))+' min':'Ankunft · '+Math.max(1,Math.round(sec/60))+' min · '+kmTxt(remain/1000);
   speakFor(i,st,dist,speed);
 }
 function arrive(){
@@ -1602,29 +1602,36 @@ function arrive(){
   $('navDist').textContent='Angekommen';
   $('navIns').textContent=NAV.dest.label||'Ziel';
   $('navRest').textContent='Ziel erreicht';
+  if(NAV.pickup){$('navDist').textContent='Am Abholort';$('navRest').textContent='Fahrgast abholen';say('Sie sind am Abholort');keepAwake(true);return}
   if(!M){$('navEnd').textContent='Fertig';$('navEnd').classList.remove('pay')}
   say('Sie haben Ihr Ziel erreicht');
   keepAwake(false);
 }
-function startNav(){
+function startNav(opt){
   if(!state.to)return;
+  const pickup=!!(opt&&opt.pickup);
   if(!navigator.geolocation){setMsg('Standort wird nicht unterstützt.',true);return}
   // iPhone: Sprachausgabe mit dem Tippen freischalten
   try{if(NAV.voice&&!(APP&&APP.speak)&&'speechSynthesis' in window){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}
-  Object.assign(NAV,{on:true,arrived:false,firstDone:false,follow:true,pts:[],steps:[],stepAt:[],said:{},off:0,retryAt:0,busy:false,last:null,lastIco:'',dest:{...state.to}});
+  Object.assign(NAV,{on:true,pickup,arrived:false,firstDone:false,follow:true,pts:[],steps:[],stepAt:[],said:{},off:0,retryAt:0,busy:false,last:null,lastIco:'',dest:{...state.to}});
   if(routeLine){map.removeLayer(routeLine);map.removeLayer(routeCasing);routeLine=routeCasing=null}
   if(fromMarker){map.removeLayer(fromMarker);fromMarker=null}
   document.body.classList.add('nav');document.body.classList.remove('free');
-  $('navEnd').textContent='Beenden';
+  $('navEnd').textContent=pickup?'Fahrt starten':'Beenden';
+  $('navEnd').classList.toggle('pay',pickup);
   $('navIco').innerHTML=manIcon({maneuver:{type:'depart',modifier:'straight'}});
   $('navDist').textContent='';
   $('navIns').textContent='GPS wird gesucht…';
-  $('navEta').textContent='--:--';$('navRest').textContent='Ankunft';
+  $('navEta').textContent='--:--';$('navRest').textContent='';
   muteIcon();keepAwake(true);
   $('navPrice').textContent='';
-  // Taxameter läuft bei der Navigation mit
-  meterStart({agreed:lastRoute&&lastRoute.price,nav:true});
-  if(state.from&&state.from.gps)map.setView([state.from.lat,state.from.lon],17);
+  // Taxameter läuft bei der Fahrt mit – nicht bei der Anfahrt zum Abholort
+  if(!pickup)meterStart({agreed:lastRoute&&lastRoute.price,nav:true});
+  if(state.from&&state.from.gps){
+    map.setView([state.from.lat,state.from.lon],17);
+    // sofort mit dem letzten bekannten Standort loslegen, nicht erst auf das nächste GPS-Signal warten
+    const f=state.from;setTimeout(()=>{if(NAV.on&&!NAV.last)onPos({coords:{latitude:f.lat,longitude:f.lon,accuracy:25,speed:0,heading:null}})},60);
+  }
   NAV.watch=navigator.geolocation.watchPosition(onPos,err=>{
     if(!NAV.on)return;
     $('navDist').textContent='';
@@ -1642,7 +1649,22 @@ function stopNav(skipRoute){
   placeMarkers();route();
 }
 $('navBtn').addEventListener('click',startNav);
-$('navEnd').addEventListener('click',()=>{if(M)endTrip();else stopNav()});
+$('navEnd').addEventListener('click',()=>{if(NAV.pickup&&pendingTrip)startPendingTrip();else if(M)endTrip();else stopNav()});
+// Anfahrt beendet → Fahrt mit Taxameter zum Ziel starten
+let pendingTrip=null;
+async function startPendingTrip(){
+  const o=pendingTrip;pendingTrip=null;
+  stopNav(true);NAV.pickup=false;
+  const here=NAV.last||(state.from&&state.from.gps?state.from:null)||o.pick;
+  state.from={lat:here.lat,lon:here.lon,label:o.pick.label,gps:true};
+  $('from').value=o.pick.label;
+  state.to={lat:o.dest.lat,lon:o.dest.lon,label:o.dest.label,sub:''};
+  $('to').value=o.dest.label;
+  placeMarkers();
+  skipFit=true;
+  await route();
+  if(lastRoute)startNav();
+}
 $('navMute').addEventListener('click',()=>{NAV.voice=!NAV.voice;store.data.voice=NAV.voice;store.save();muteIcon();if(!NAV.voice)hush();else say('Sprachansage an')});
 $('navCenter').addEventListener('click',()=>{NAV.follow=true;document.body.classList.remove('free');if(NAV.last)map.setView([NAV.last.lat,NAV.last.lon],17)});
 map.on('dragstart',()=>{if(NAV.on){NAV.follow=false;document.body.classList.add('free')}});
@@ -1926,6 +1948,7 @@ function armBtn(b,txt,orig,fn){
   b.classList.remove('armed');b.textContent=orig;fn();
 }
 function stornoTrip(keepDest){
+  if(NAV.pickup){pendingTrip=null;NAV.pickup=false;keepDest=false}
   if(NAV.on)stopNav(true);
   meterUI(false);M=null;mClear();lastBill=null;
   ['bill','endDlg'].forEach(id=>$(id).classList.remove('open'));
@@ -2001,6 +2024,7 @@ function openHelp(){
   $('hRestart').style.display=running?'':'none';
   $('hNoPay').style.display=M?'':'none';
   $('hStorno').style.display=M||NAV.on?'':'none';
+  $('hStorno').querySelector('span').firstChild.textContent=NAV.pickup?'Auftrag stornieren':'Fahrt stornieren';
   ['hNoPay','hStorno','hRestart'].forEach(id=>{$(id).classList.remove('armed')});
   $('help').classList.add('open');
 }
@@ -2084,10 +2108,10 @@ $('orderNo').addEventListener('click',hideOrder);
 $('orderYes').addEventListener('click',()=>{
   if(!demoOrder)return hideOrder();
   const o=demoOrder;hideOrder();
-  // Abholort und Ziel übernehmen – Preis antippen startet die Fahrt
-  state.from={lat:o.pick.lat,lon:o.pick.lon,label:o.pick.label,sub:o.pick.sub};
-  $('from').value=o.pick.label;
-  setPlace('to',{lat:o.dest.lat,lon:o.dest.lon,label:o.dest.air?AIRPORT.title:o.dest.label});
+  // Annehmen → zuerst zum Abholort navigieren; dort „Fahrt starten“
+  pendingTrip={pick:o.pick,dest:{lat:o.dest.lat,lon:o.dest.lon,label:o.dest.air?AIRPORT.title:o.dest.label}};
+  state.to={lat:o.pick.lat,lon:o.pick.lon,label:o.pick.label,sub:o.pick.sub};
+  startNav({pickup:true});
 });
 function scheduleDemo(){setTimeout(()=>{if(state.from)showDemoOrder();else setTimeout(showDemoOrder,4000)},3500)}
 let lastHidden=0;
