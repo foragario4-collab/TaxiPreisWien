@@ -465,6 +465,8 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
     <p id="setVer">Taxi Preis Wien</p>
     <label class="lbl2">Demo-Aufträge beim Öffnen</label>
     <div class="seg" id="setDemo" style="margin-bottom:14px"><button data-v="on">An</button><button data-v="off">Aus</button></div>
+    <label class="lbl2">Freunde-Modus (Wien +50 %, raus +100 %)</label>
+    <div class="seg" id="setFun" style="margin-bottom:14px"><button data-v="on">An</button><button data-v="off">Aus</button></div>
     <label class="lbl2">Design</label>
     <div class="seg" id="setTheme" style="margin-bottom:14px">
       <button data-v="auto">System</button><button data-v="light">Hell</button><button data-v="dark">Dunkel</button>
@@ -728,6 +730,8 @@ function calcPrice(r){
     rows.push(['Flughafen: Ticket',T.flughafenTicket]);
   }
   rows.push(['Fixpreis-Aufschlag (+20 %)',round20(meterPart*0.2)]);
+  // Freunde-Modus: alles in Wien ×1,5, Fahrten raus und Flughafen ×2
+  if(store.data.fun){const ff=(outside||toAirport)?2:1.5;rows.forEach(r=>{r[1]=f20(r[1]*ff)})}
   return {mode,rows,total:round20(rows.reduce((s,x)=>s+x[1],0)),outside,toAirport};
 }
 
@@ -1698,7 +1702,7 @@ function mNew(o){
   return {on:true,start:now,tTick:now,grund:T[isNight(new Date(now))?'nacht':'tag'].grund,
     km:0,km1:0,km2:0,c1:0,c2:0,sec:0,cTime:0,outKm:0,outSec:0,outExtra:0,night:isNight(new Date(now)),
     ordered:true,pax:state.pax>4,last:null,out:false,from:null,fromLabel:'',
-    agreed:(o&&o.agreed>0)?o.agreed:null,pauschal:!!(o&&o.pauschal&&o.agreed>0),nav:!!(o&&o.nav),
+    fun:(o&&'fun' in o)?!!o.fun:!!store.data.fun,agreed:(o&&o.agreed>0)?o.agreed:null,pauschal:!!(o&&o.pauschal&&o.agreed>0),nav:!!(o&&o.nav),
     destAirport:!!(state.to&&lastRoute&&lastRoute.toAirport),done:false};
 }
 function mSave(force){
@@ -1730,10 +1734,11 @@ function mMeter(air){return M.grund+f20(M.c1)+f20(M.c2)+f20(M.cTime)+(air?0:f20(
 function mLive(){return mMeter(M.destAirport)+mExtras()}
 // Zum Vergleich mit dem vereinbarten Preis (der beim Flughafen Rückfahrt und Ticket schon enthält)
 function mCompare(){return mLive()+(M.destAirport?T.flughafenRueckfahrt+T.flughafenTicket:0)}
+function mFun(){return M&&M.fun?((M.out||M.outKm>0||M.destAirport)?2:1.5):1}
 function mRender(){
   if(!M)return;
-  const live=mLive(),txt=fmt(live);
-  const air=M.destAirport,add=T.flughafenRueckfahrt+T.flughafenTicket;
+  const ff=mFun(),live=f20(mLive()*ff),txt=fmt(live);
+  const air=M.destAirport,add=f20((T.flughafenRueckfahrt+T.flughafenTicket)*ff);
   document.body.classList.toggle('air',air);
   $('mtrPrice').textContent=txt;
   $('mtrAdd').textContent=air?'+ '+add.toFixed(2).replace('.',','):'';
@@ -1805,6 +1810,7 @@ function meterBill(){
   if(M.ordered)rows.push(['Bestellzuschlag (App/Funk)',T.zuschlagBestellung,0]);
   if(M.pax)rows.push(['Mehr als 4 Fahrgäste',T.zuschlagPax,0]);
   if(atAirport){rows.push(['Flughafen: Rückfahrt',T.flughafenRueckfahrt,0]);rows.push(['Flughafen: Ticket',T.flughafenTicket,0])}
+  {const ff=mFun();if(ff!==1)rows.forEach(r=>{r[1]=f20(r[1]*ff)})}
   let total=Math.round(rows.filter(r=>!r[2]).reduce((a,r)=>a+r[1],0)*100)/100;
   // Vereinbarter Fixpreis gilt – außer der Taxameter ist am Ende höher
   if(M.pauschal&&M.agreed){
@@ -2098,7 +2104,7 @@ $('hNoPay').addEventListener('click',()=>armHelp('hNoPay',()=>{
 }));
 $('hRestart').addEventListener('click',()=>armHelp('hRestart',()=>{
   if(!M||M.done)return;
-  const keep={agreed:M.agreed,pauschal:M.pauschal,nav:M.nav};const fr=M.from,fl=M.fromLabel;
+  const keep={agreed:M.agreed,pauschal:M.pauschal,nav:M.nav,fun:M.fun};const fr=M.from,fl=M.fromLabel;
   M=mNew(keep);M.from=fr;M.fromLabel=fl;mSave(true);mRender();
 }));
 
@@ -2168,6 +2174,9 @@ function scheduleDemo(){setTimeout(()=>{if(state.from)showDemoOrder();else setTi
 let lastHidden=0;
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')lastHidden=Date.now();else if(Date.now()-lastHidden>60000)scheduleDemo()});
 // Einstellung An/Aus
+function markFun(){const v=store.data.fun?'on':'off';[...$('setFun').children].forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
+$('setFun').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;store.data.fun=b.dataset.v==='on';store.save();markFun();if(lastRoute)showPrice()});
+markFun();
 function markDemo(){const v=store.data.demo===false?'off':'on';[...$('setDemo').children].forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
 $('setDemo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;store.data.demo=b.dataset.v==='on';store.save();markDemo();if(store.data.demo)queueNextOrder();else{clearTimeout(nextOrderT);$('order').classList.remove('show')}});
 $('brand').addEventListener('click',markDemo);
