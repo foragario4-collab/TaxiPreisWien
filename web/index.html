@@ -491,7 +491,9 @@ map.on('click',async e=>{
 });
 
 /* ---------- Routing: TomTom mit Live-Verkehr, sonst OSRM ---------- */
-const TT=String(window.TOMTOM_KEY||'').trim();
+const TT_KEY=String(window.TOMTOM_KEY||'').trim();
+const TT_PROXY=String(window.TT_PROXY||'').trim().replace(/\/+$/,'');
+const TT=!!(TT_PROXY||TT_KEY);
 if(TT)document.body.classList.add('has-tt');
 const TT_MAN={DEPART:['depart','straight'],STRAIGHT:['continue','straight'],FOLLOW:['continue','straight'],
   KEEP_RIGHT:['fork','slight right'],BEAR_RIGHT:['turn','slight right'],TURN_RIGHT:['turn','right'],SHARP_RIGHT:['turn','sharp right'],
@@ -502,7 +504,10 @@ const TT_MAN={DEPART:['depart','straight'],STRAIGHT:['continue','straight'],FOLL
   ROUNDABOUT_CROSS:['roundabout','straight'],ROUNDABOUT_RIGHT:['roundabout','right'],ROUNDABOUT_LEFT:['roundabout','left'],ROUNDABOUT_BACK:['roundabout','uturn'],
   SWITCH_PARALLEL_ROAD:['continue','straight'],SWITCH_MAIN_ROAD:['continue','straight'],TAKE_FERRY:['continue','straight']};
 async function ttRoute(a,b){
-  const u=`https://api.tomtom.com/routing/1/calculateRoute/${a.lat},${a.lon}:${b.lat},${b.lon}/json?key=${encodeURIComponent(TT)}&traffic=true&travelMode=car&routeType=fastest&instructionsType=coded&language=de-DE&routeRepresentation=polyline&computeTravelTimeFor=all`;
+  const c=v=>(+v).toFixed(6);
+  const u=TT_PROXY
+    ?`${TT_PROXY}/route/${c(a.lat)},${c(a.lon)}:${c(b.lat)},${c(b.lon)}`
+    :`https://api.tomtom.com/routing/1/calculateRoute/${a.lat},${a.lon}:${b.lat},${b.lon}/json?key=${encodeURIComponent(TT_KEY)}&traffic=true&travelMode=car&routeType=fastest&instructionsType=coded&language=de-DE&routeRepresentation=polyline&computeTravelTimeFor=all`;
   const r=await fetch(u);
   if(!r.ok)throw new Error('tomtom '+r.status);
   const j=await r.json();
@@ -544,8 +549,8 @@ function setTraffic(on){
   if(trafficLayer){map.removeLayer(trafficLayer);trafficLayer=null}
   $('trafficBtn').classList.toggle('on',on);
   if(!on||!TT)return;
-  const k=encodeURIComponent(TT);
-  const urls=[
+  const k=encodeURIComponent(TT_KEY);
+  const urls=TT_PROXY?[`${TT_PROXY}/traffic/{z}/{x}/{y}.png`]:[
     `https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${k}&tileSize=256`,
     `https://api.tomtom.com/maps/orbis/traffic/flow/raster/tile/{z}/{x}/{y}?apiVersion=2&style=${dark?'dark':'light'}&tileSize=256&key=${k}`
   ];

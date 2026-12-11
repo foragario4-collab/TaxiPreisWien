@@ -20,8 +20,8 @@ jobs:
           TOMTOM_KEY: ${{ secrets.TOMTOM_KEY }}
         run: |
           K="$(printf '%s' "$TOMTOM_KEY" | tr -cd 'A-Za-z0-9_-')"
-          printf "window.TOMTOM_KEY='%s';\n" "$K" > web/config.js
-          if [ -n "$K" ]; then echo "Live-Verkehr: an"; else echo "Live-Verkehr: aus (Secret TOMTOM_KEY fehlt)"; fi
+          if [ -n "$K" ]; then printf "window.TOMTOM_KEY='%s';\n" "$K" >> web/config.js; fi
+          grep -q "TT_PROXY='https" web/config.js && echo "Live-Verkehr: über Worker" || echo "Live-Verkehr: Worker-Adresse fehlt noch"
           mkdir -p web/vendor
           curl -fsSL --retry 3 https://unpkg.com/leaflet@1.9.4/dist/leaflet.js -o web/vendor/leaflet.js
           curl -fsSL --retry 3 https://unpkg.com/leaflet@1.9.4/dist/leaflet.css -o web/vendor/leaflet.css

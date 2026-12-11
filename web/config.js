@@ -1,2 +1,2 @@
-// Wird beim GitHub-Build mit dem Secret TOMTOM_KEY befüllt
-window.TOMTOM_KEY='';
+// Adresse des eigenen Cloudflare Workers (der TomTom-Schlüssel liegt nur dort)
+window.TT_PROXY='';
