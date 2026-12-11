@@ -251,7 +251,8 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .storno.armed{background:var(--red);color:#fff;border-radius:12px}
 .nav-bot .mtr-x{margin-right:2px}
 #recentWrap{display:none!important}
-.result>.actions,.band,#note,#live{display:none!important}
+.result>.actions,.band,#note,#live,#navBtn,#bill .actions{display:none!important}
+#bill .pay-seg button{height:60px;font-size:17px}
 .del-btn{margin-top:10px;width:100%;height:42px;border:0;border-radius:12px;background:#ff3b3018;color:var(--red);font-weight:700;font-size:14px;cursor:pointer}
 .del-btn.armed{background:var(--red);color:#fff}
 .prof-det{display:none;margin-top:8px;font-size:13px;color:var(--sub)}
@@ -341,7 +342,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
   </div>
 
   <div class="msg" id="msg">Standort wird gesucht…</div>
-  <button class="btn meter-free" id="meterFree"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 13V9M10 2h4"/></svg>Taxameter ohne Ziel starten</button>
+  <button class="btn meter-free" id="meterFree"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 13V9M10 2h4"/></svg>Taxameter starten</button>
 
   <div class="result" id="result">
     <div class="price">
@@ -1721,18 +1722,17 @@ $('endPay').addEventListener('click',e=>{
 });
 let payMethod=null;
 function markPay(){[...$('paySeg').children].forEach(b=>b.classList.toggle('on',b.dataset.v===payMethod))}
-$('paySeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;payMethod=b.dataset.v;markPay()});
+$('paySeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;payMethod=b.dataset.v;markPay();setTimeout(finishBill,180)});
 $('mtrEnd').addEventListener('click',endTrip);
 $('billOrdered').addEventListener('click',()=>{if(!M)return;M.ordered=!M.ordered;fillBill()});
 $('billPax').addEventListener('click',()=>{if(!M)return;M.pax=!M.pax;fillBill()});
-$('billOk').addEventListener('click',()=>{
-  if(!payMethod){const sg=$('paySeg');sg.classList.remove('need');void sg.offsetWidth;sg.classList.add('need');return}
+function finishBill(){
+  if(!payMethod||!$('bill').classList.contains('open'))return;
   $('bill').classList.remove('open');
   if(M&&lastBill)saveTrip(M,lastBill,lastBill.total,payMethod);
-  const pm=payMethod,tot=lastBill?lastBill.total:0;
-  M=null;resetAfterTrip();
-  setMsg('Gespeichert · '+fmt(tot)+' · '+(pm==='karte'?'Karte':'Bar'));
-});
+  M=null;resetAfterTrip();setMsg('');
+}
+$('billOk').addEventListener('click',finishBill);
 
 /* ---------- Fahrerprofil: Meine Fahrten ---------- */
 let profRange='day';
@@ -1806,7 +1806,8 @@ $('mtrCancel').addEventListener('click',()=>{
   if(!mCancelArmed){mCancelArmed=true;b.classList.add('armed');b.textContent='Abbrechen?';setTimeout(()=>{mCancelArmed=false;b.classList.remove('armed');b.textContent='×'},3000);return}
   meterUI(false);M=null;mClear();updateLists();
 });
-$('meterBtn').addEventListener('click',()=>meterStart({agreed:lastRoute&&lastRoute.price}));
+// Mit Ziel: Fahrt starten = Navigation + Taxameter
+$('meterBtn').addEventListener('click',()=>startNav());
 $('meterFree').addEventListener('click',()=>meterStart({}));
 map.on('dragstart',()=>{if(document.body.classList.contains('meter'))mFollow=false});
 map.on('click',()=>{if(document.body.classList.contains('meter')&&!document.body.classList.contains('nav')&&mMarker){mFollow=true;const p=mMarker.getLatLng();centerVisible(p.lat,p.lng,16)}});
@@ -1823,7 +1824,7 @@ function stornoTrip(keepDest){
   meterUI(false);M=null;mClear();lastBill=null;
   ['bill','endDlg'].forEach(id=>$(id).classList.remove('open'));
   if(keepDest&&state.to){placeMarkers();route()}else resetAfterTrip();
-  setMsg('Fahrt storniert – nichts gespeichert.');
+  setMsg('');
 }
 $('navCancel').addEventListener('click',e=>armBtn(e.currentTarget,'Stornieren?','×',()=>stornoTrip(true)));
 document.querySelectorAll('[data-storno]').forEach(b=>b.addEventListener('click',()=>armBtn(b,'Wirklich stornieren?','Fahrt stornieren (nicht speichern)',()=>stornoTrip(false))));
