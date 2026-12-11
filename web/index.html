@@ -309,8 +309,6 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
     <div class="seg" id="setTheme" style="margin-bottom:14px">
       <button data-v="auto">System</button><button data-v="light">Hell</button><button data-v="dark">Dunkel</button>
     </div>
-    <label class="lbl2" for="setOut">Preis pro km außerhalb Wien (inkl. Rückfahrt)</label>
-    <input id="setOut" inputmode="decimal" placeholder="1,16" autocomplete="off" style="margin-bottom:14px">
     <label class="lbl2" for="setKey">TomTom-Schlüssel für Live-Verkehr</label>
     <input id="setKey" placeholder="Schlüssel hier einfügen" autocomplete="off" autocapitalize="off" spellcheck="false">
     <p class="hint" id="setHint">Wird nur auf diesem Gerät gespeichert.</p>
@@ -382,7 +380,7 @@ const T={
   tag:  {grund:3.80,km1:0.95,km2:0.58,min:0.58},
   nacht:{grund:4.30,km1:0.95*1.15,km2:0.58*1.15,min:0.58*1.15},
   zuschlagBestellung:2.00, zuschlagPax:2.00,
-  flughafenRueckfahrt:18.00, flughafenTicket:2.90, aussenKm:1.16
+  flughafenRueckfahrt:18.00, flughafenTicket:2.90
 };
 function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da)}
 function isHoliday(d){
@@ -428,31 +426,43 @@ fetch('vendor/wien.json').then(r=>r.ok?r.json():null).then(j=>{
   if(rings&&rings.length&&rings[0].length>10){WIEN=rings;if(lastRoute&&lastRoute.coords){Object.assign(lastRoute,splitKm(lastRoute.coords));showPrice()}}
 }).catch(()=>{});
 
+// Wegstrecken-Betrag nach Wiener Tarif von Kilometer a bis b (bis 5 km teurer, danach günstiger)
+function tierCost(a,b,t){
+  const lo1=Math.min(a,5),hi1=Math.min(b,5);
+  return Math.max(0,hi1-lo1)*t.km1+Math.max(0,b-Math.max(a,5))*t.km2;
+}
 function calcPrice(r){
   const km=r.km,mins=r.min;
   const mode=state.tarif==='auto'?(isNight(new Date())?'nacht':'tag'):state.tarif;
   const t=T[mode];
   const toAirport=!!r.toAirport;
-  // Zum Flughafen: ganze Strecke nach Wiener Tarif + Rückfahrt + Ticket
-  // Sonst: Wiener Tarif nur innerhalb Wiens, außerhalb Preis pro km (inkl. Rückfahrt)
+  // Zum Flughafen: ganze Strecke Wiener Tarif + Rückfahrt + Ticket
+  // Aus Wien hinaus: Taxameter läuft weiter, ab der Stadtgrenze wird der Betrag doppelt gerechnet
   const kin=toAirport?km:Math.min(km,(r.kin!=null?r.kin:km));
   const kout=toAirport?0:Math.max(0,km-kin);
-  const rate=+store.data.outRate>0?+store.data.outRate:T.aussenKm;
-  const k1=Math.min(kin,5),k2=Math.max(kin-5,0);
+  const outside=kout>0.05;
   const freeMin=km/30*60;
   const waitMin=Math.max(0,(mins-freeMin)*0.5);
-  const inLbl=kout>0.05?' in Wien':'';
-  const rows=[['Grundbetrag',t.grund],[`Strecke${inLbl} bis 5 km (${kmTxt(k1)})`,k1*t.km1]];
-  if(k2>0)rows.push([`Strecke${inLbl} ab 5 km (${kmTxt(k2)})`,k2*t.km2]);
-  if(kout>0.05)rows.push([`Außerhalb Wien (${kmTxt(kout)} × ${fmt(rate)})`,kout*rate]);
-  if(waitMin>=0.5)rows.push([`Stand-/Ampelzeit ca. ${Math.round(waitMin)} min`,waitMin*t.min]);
+  const waitIn=km>0?waitMin*(kin/km):waitMin,waitOut=waitMin-waitIn;
+  const rows=[['Grundbetrag',t.grund]];
+  if(!outside){
+    const k1=Math.min(km,5),k2=Math.max(km-5,0);
+    rows.push([`Strecke bis 5 km (${kmTxt(k1)})`,k1*t.km1]);
+    if(k2>0)rows.push([`Strecke ab 5 km (${kmTxt(k2)})`,k2*t.km2]);
+    if(waitMin>=0.5)rows.push([`Stand-/Ampelzeit ca. ${Math.round(waitMin)} min`,waitMin*t.min]);
+  }else{
+    const inCost=tierCost(0,kin,t)+waitIn*t.min;
+    const outCost=tierCost(kin,km,t)+waitOut*t.min;
+    rows.push([`Taxameter in Wien (${kmTxt(kin)})`,inCost]);
+    rows.push([`Ab Stadtgrenze (${kmTxt(kout)}) × 2`,outCost*2]);
+  }
   rows.push(['Bestellzuschlag (App/Funk)',T.zuschlagBestellung]);
   if(state.pax>4)rows.push(['Mehr als 4 Fahrgäste',T.zuschlagPax]);
   if(toAirport){
     rows.push(['Flughafen: Rückfahrt',T.flughafenRueckfahrt]);
     rows.push(['Flughafen: Ticket',T.flughafenTicket]);
   }
-  return {mode,rows,total:round20(rows.reduce((s,x)=>s+x[1],0)),outside:kout>0.05,toAirport};
+  return {mode,rows,total:round20(rows.reduce((s,x)=>s+x[1],0)),outside,toAirport};
 }
 
 /* ---------- Karte ---------- */
@@ -574,47 +584,96 @@ async function searchNominatim(q){
   if(!r.ok)throw new Error('search');
   return (await r.json()).map(x=>({lat:+x.lat,lon:+x.lon,street:false,...shortName(x)}));
 }
-// Nur Treffer, bei denen jedes getippte Wort am Anfang eines Wortes steht
+// Treffer-Prüfung mit Tippfehler-Toleranz: jedes getippte Wort muss zu einem Wort der Adresse passen
 const nz=t=>String(t||'').toLowerCase().replace(/ß/g,'ss').replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-function matches(q,r){
+function editDist(a,b){
+  const m=a.length,n=b.length;if(!m)return n;if(!n)return m;
+  const d=[];for(let i=0;i<=m;i++){d[i]=[i];}for(let j=0;j<=n;j++)d[0][j]=j;
+  for(let i=1;i<=m;i++)for(let j=1;j<=n;j++){
+    const c=a[i-1]===b[j-1]?0:1;
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);
+  }
+  return d[m][n];
+}
+// Ergebnis: -1 = passt nicht, sonst Anzahl Tippfehler (0 = genau)
+function matchScore(q,r){
   const toks=nz(q).split(/[^a-z0-9]+/).filter(Boolean);
-  if(!toks.length)return true;
+  if(!toks.length)return 0;
   const words=nz(r.title+' '+(r.place||'')).split(/[^a-z0-9]+/).filter(Boolean);
-  return toks.every(t=>words.some(w=>w.startsWith(t)));
+  let total=0;
+  for(const t of toks){
+    let best=99;
+    // Zusammengeschrieben, z. B. „mariahilferstr“ → Mariahilfer Straße
+    for(let i=0;i<words.length&&best;i++){const j=words.slice(i).join('');if(j.startsWith(t))best=0;else if(t.length>=8&&editDist(t,j.slice(0,t.length))<=2)best=Math.min(best,2)}
+    if(best===0){continue}
+    for(const w of words){
+      if(w.startsWith(t)){best=0;break}
+      if(/^\d/.test(t)||t.length<4)continue;
+      const allow=t.length>=8?2:1;
+      const d=Math.min(editDist(t,w.slice(0,t.length)),editDist(t,w),t.length>1?editDist(t,w.slice(0,t.length+1)):99,editDist(t,w.slice(0,Math.max(1,t.length-1))));
+      if(d<=allow&&d<best)best=d;
+    }
+    if(best===99)return -1;
+    total+=best;
+  }
+  return total;
+}
+const matches=(q,r)=>matchScore(q,r)>=0;
+async function photon(q,c){
+  const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${c.lat.toFixed(4)}&lon=${c.lon.toFixed(4)}&limit=25&lang=de&bbox=9.4,46.3,17.2,49.1&location_bias_scale=0.3`);
+  if(!r.ok)throw new Error('photon');
+  const j=await r.json();
+  const out=[];
+  for(const f of (j.features||[])){
+    const p=f.properties||{},g=f.geometry&&f.geometry.coordinates;
+    if(!g)continue;
+    const isStreet=p.type==='street'||(p.osm_key==='highway'&&!p.housenumber);
+    const hn=p.housenumber||'';
+    const street=p.street||(isStreet?p.name:'')||'';
+    const title=hn?((street||p.name||'')+' '+hn).trim():(p.name||street);
+    if(!title)continue;
+    const city=p.city||p.town||p.village||p.county||'';
+    const place=[p.postcode,city].filter(Boolean).join(' ');
+    const sub=isStreet?(place?place+' · ':'')+'Hausnummer ergänzen'
+      :[(!hn&&street&&street!==title)?street:'',place].filter(Boolean).join(', ');
+    out.push({lat:g[1],lon:g[0],title,sub,place,street:isStreet,pc:p.postcode||''});
+  }
+  return out;
+}
+function pick(q,list){
+  const seen=new Set(),res=[];
+  list.forEach((it,i)=>{
+    const key=(it.title+'|'+it.pc).toLowerCase();
+    if(seen.has(key))return;
+    const sc=matchScore(q,it);
+    if(sc<0)return;
+    seen.add(key);res.push({...it,_s:sc,_i:i});
+  });
+  res.sort((a,b)=>a._s-b._s||a._i-b._i);
+  return res.slice(0,7);
 }
 async function search(q){
   const c=state.from||{lat:VIENNA[0],lon:VIENNA[1]};
   try{
-    const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${c.lat.toFixed(4)}&lon=${c.lon.toFixed(4)}&limit=25&lang=de&bbox=9.4,46.3,17.2,49.1&location_bias_scale=0.3`);
-    if(!r.ok)throw new Error('photon');
-    const j=await r.json();
-    const out=[],seen=new Set();
-    for(const f of (j.features||[])){
-      const p=f.properties||{},g=f.geometry&&f.geometry.coordinates;
-      if(!g)continue;
-      const isStreet=p.type==='street'||(p.osm_key==='highway'&&!p.housenumber);
-      const hn=p.housenumber||'';
-      const street=p.street||(isStreet?p.name:'')||'';
-      const title=hn?((street||p.name||'')+' '+hn).trim():(p.name||street);
-      if(!title)continue;
-      const city=p.city||p.town||p.village||p.county||'';
-      const place=[p.postcode,city].filter(Boolean).join(' ');
-      const sub=isStreet?(place?place+' · ':'')+'Hausnummer ergänzen'
-        :[(!hn&&street&&street!==title)?street:'',place].filter(Boolean).join(', ');
-      const key=(title+'|'+(p.postcode||'')).toLowerCase();
-      if(seen.has(key))continue;
-      const item={lat:g[1],lon:g[0],title,sub,place,street:isStreet};
-      if(!matches(q,item))continue;
-      seen.add(key);
-      out.push(item);
-      if(out.length>=7)break;
+    let list=await photon(q,c);
+    let res=pick(q,list);
+    // Tippfehler: nichts Passendes? Mit dem Wortanfang nochmal suchen und unscharf vergleichen
+    if(res.length<2){
+      const toks=q.trim().split(/\s+/);
+      const longest=toks.reduce((a,b)=>b.length>a.length?b:a,'');
+      if(longest.length>=5){
+        const short=toks.map(t=>t===longest?t.slice(0,Math.max(3,Math.ceil(t.length/2))):t).join(' ');
+        try{list=list.concat(await photon(short,c));res=pick(q,list)}catch(e){}
+      }
     }
-    if(!out.length)return (await searchNominatim(q).catch(()=>[])).filter(r=>matches(q,r));
-    return out;
+    if(!res.length)return pick(q,await searchNominatim(q).catch(()=>[]));
+    return res;
   }catch(e){
-    return (await searchNominatim(q)).filter(r=>matches(q,r));
+    return pick(q,await searchNominatim(q).catch(()=>[]));
   }
 }
+
 async function reverse(lat,lon){
   const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=de&lat=${lat}&lon=${lon}`);
   if(!r.ok)return null;
@@ -811,7 +870,7 @@ function showPrice(){
   $('note').textContent=p.toAirport
     ?'Flughafen: Wiener Taxitarif für die ganze Strecke + 18 € Rückfahrt + 2,90 € Ticket.'
     :p.outside
-      ?'In Wien gilt der Wiener Taxitarif. Außerhalb ist der Preis frei vereinbar – vor der Fahrt mit dem Fahrgast ausmachen. Gerechnet: '+fmt(+store.data.outRate>0?+store.data.outRate:T.aussenKm)+' pro km inkl. Rückfahrt (in den Einstellungen änderbar).'
+      ?'In Wien gilt der Wiener Taxitarif. Ab der Stadtgrenze wird der Taxameter-Betrag doppelt gerechnet. Außerhalb Wiens ist der Preis frei vereinbar – vor der Fahrt mit dem Fahrgast ausmachen.'
       :NOTE_WIEN;
   $('pbig').textContent=fmt(p.total);
   $('pkm').textContent=kmTxt(km);
@@ -997,7 +1056,6 @@ function setHint(t,cls){const h=$('setHint');h.textContent=t;h.className='hint'+
 $('brand').addEventListener('click',()=>{
   $('setVer').textContent=APP?'Version '+APP.versionName():'Web-App · aktualisiert sich automatisch';
   $('setKey').value=store.data.ttKey||'';
-  $('setOut').value=String(+store.data.outRate>0?+store.data.outRate:T.aussenKm).replace('.',',');
   markTheme();
   setHint(TT?'Live-Verkehr ist aktiv.':'Wird nur auf diesem Gerät gespeichert.',TT?'ok':'');
   $('set').classList.add('open');
@@ -1009,9 +1067,6 @@ $('set').addEventListener('click',e=>{if(e.target===$('set'))$('set').classList.
 $('setUpd').addEventListener('click',()=>{$('set').classList.remove('open');checkUpdate(true)});
 $('setKey').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('setOk').click()}});
 $('setOk').addEventListener('click',async()=>{
-  const ov=parseFloat(String($('setOut').value).replace(',','.'));
-  store.data.outRate=(ov>0&&ov<20)?Math.round(ov*100)/100:T.aussenKm;store.save();
-  if(lastRoute)showPrice();
   const k=cleanKey($('setKey').value);
   if(k===(store.data.ttKey||'')&&k){setHint('Gespeichert.','ok');setTimeout(()=>$('set').classList.remove('open'),700);return}
   store.data.ttKey=k;store.save();refreshTT();initBase();
