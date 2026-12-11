@@ -528,10 +528,18 @@ async function searchNominatim(q){
   if(!r.ok)throw new Error('search');
   return (await r.json()).map(x=>({lat:+x.lat,lon:+x.lon,street:false,...shortName(x)}));
 }
+// Nur Treffer, bei denen jedes getippte Wort am Anfang eines Wortes steht
+const nz=t=>String(t||'').toLowerCase().replace(/ß/g,'ss').replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function matches(q,r){
+  const toks=nz(q).split(/[^a-z0-9]+/).filter(Boolean);
+  if(!toks.length)return true;
+  const words=nz(r.title+' '+(r.place||'')).split(/[^a-z0-9]+/).filter(Boolean);
+  return toks.every(t=>words.some(w=>w.startsWith(t)));
+}
 async function search(q){
   const c=state.from||{lat:VIENNA[0],lon:VIENNA[1]};
   try{
-    const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${c.lat.toFixed(4)}&lon=${c.lon.toFixed(4)}&limit=12&lang=de&bbox=9.4,46.3,17.2,49.1&location_bias_scale=0.3`);
+    const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${c.lat.toFixed(4)}&lon=${c.lon.toFixed(4)}&limit=25&lang=de&bbox=9.4,46.3,17.2,49.1&location_bias_scale=0.3`);
     if(!r.ok)throw new Error('photon');
     const j=await r.json();
     const out=[],seen=new Set();
@@ -549,14 +557,16 @@ async function search(q){
         :[(!hn&&street&&street!==title)?street:'',place].filter(Boolean).join(', ');
       const key=(title+'|'+(p.postcode||'')).toLowerCase();
       if(seen.has(key))continue;
+      const item={lat:g[1],lon:g[0],title,sub,place,street:isStreet};
+      if(!matches(q,item))continue;
       seen.add(key);
-      out.push({lat:g[1],lon:g[0],title,sub,street:isStreet});
+      out.push(item);
       if(out.length>=7)break;
     }
-    if(!out.length)return await searchNominatim(q).catch(()=>[]);
+    if(!out.length)return (await searchNominatim(q).catch(()=>[])).filter(r=>matches(q,r));
     return out;
   }catch(e){
-    return searchNominatim(q);
+    return (await searchNominatim(q)).filter(r=>matches(q,r));
   }
 }
 async function reverse(lat,lon){
