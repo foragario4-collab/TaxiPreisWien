@@ -229,6 +229,12 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .mtr-opts{display:flex;gap:8px;margin:0 0 12px}
 .tog{flex:1;height:42px;border:0;border-radius:12px;background:var(--field);color:var(--sub);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap;padding:0 8px}
 .tog.on{background:var(--ink);color:var(--bg)}
+.adj{display:flex;gap:8px;margin-top:10px}
+.adj button{flex:1;height:46px;border:0;border-radius:14px;background:var(--field);color:var(--ink);font-weight:800;font-size:16px;cursor:pointer;transition:transform .12s}
+.adj button:active{transform:scale(.95)}
+.adj .adj-reset{flex:none;width:52px;display:grid;place-items:center;color:var(--sub)}
+.adj .adj-reset svg{width:20px;height:20px}
+.adj.has .adj-reset{color:var(--red)}
 .pay2{display:flex;flex-direction:column;gap:10px;margin-top:14px}
 /* Bezahl-Zeilen im Apple-Stil, hell und dunkel */
 .pay-row{display:flex;align-items:center;justify-content:center;width:100%;border:0;border-radius:18px;padding:0 12px;min-height:72px;cursor:pointer;font-family:inherit;transition:transform .12s,box-shadow .2s}
@@ -416,6 +422,10 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
       <button class="btn" id="newBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Neue Fahrt</button>
     </div>
     <div class="band"><span>Fixpreis-Rahmen (±20 %)</span><b id="pband">–</b></div>
+    <div class="adj" id="adj">
+      <button data-a="eur5">+5 €</button><button data-a="eur10">+10 €</button><button data-a="pct10">+10 %</button>
+      <button data-a="reset" class="adj-reset" aria-label="Zuschlag zurücksetzen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5"/></svg></button>
+    </div>
     <details>
       <summary>Preis-Aufschlüsselung</summary>
       <div class="rows" id="rows"></div>
@@ -1062,6 +1072,7 @@ $('sugg').addEventListener('click',e=>{
   setPlace(field,{lat:r.lat,lon:r.lon,label:r.title,sub:r.sub});
 });
 function setPlace(field,p){
+  if(field==='to')state.adj={eur:0,pct:0};
   state[field]=p;
   $(field).value=p.label;
   $('sugg').innerHTML='';
@@ -1200,6 +1211,11 @@ async function route(){
 function showPrice(){
   if(!lastRoute)return;
   const {km,min}=lastRoute,p=calcPrice(lastRoute);
+  // Zuschlag vor der Fahrt – steht als eigene Zeile in der Aufschlüsselung
+  const ad=state.adj||{eur:0,pct:0};
+  if(ad.pct>0){const v=Math.round(p.total*ad.pct/100*5)/5;p.rows.push([`Zuschlag +${ad.pct} %`,v]);p.total=Math.round((p.total+v)*100)/100}
+  if(ad.eur>0){p.rows.push([`Zuschlag +${ad.eur} €`,ad.eur]);p.total=Math.round((p.total+ad.eur)*100)/100}
+  $('adj').classList.toggle('has',ad.pct>0||ad.eur>0);
   lastRoute.price=p.total;
   $('plbl').textContent=(p.toAirport?'Flughafen':p.outside?'Über Stadtgrenze':'Geschätzter Fahrpreis')+' · '+(p.mode==='nacht'?'Nachttarif':'Tagtarif');
   $('note').textContent=p.toAirport
@@ -1824,7 +1840,7 @@ function saveTrip(f,b,price,method){
   }else store.save();
 }
 function resetAfterTrip(){
-  state.to=null;$('to').value='';
+  state.to=null;$('to').value='';state.adj={eur:0,pct:0};
   placeMarkers();clearRoute();updateLists();
   if(state.from&&state.from.gps)centerVisible(state.from.lat,state.from.lon,15);
 }
@@ -1934,6 +1950,14 @@ $('billCopy').addEventListener('click',async()=>{
 
 // Mit Ziel: Fahrt starten = Navigation + Taxameter
 $('meterBtn').addEventListener('click',()=>startNav());
+// Zuschlag-Knöpfe unter dem Preis
+$('adj').addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b||!lastRoute)return;
+  const ad=state.adj||(state.adj={eur:0,pct:0});
+  const a=b.dataset.a;
+  if(a==='eur5')ad.eur+=5;else if(a==='eur10')ad.eur+=10;else if(a==='pct10')ad.pct+=10;else{ad.eur=0;ad.pct=0}
+  showPrice();
+});
 // Tipp auf den Fahrpreis startet die Fahrt (Navigation + Taxameter)
 $('priceBtn').addEventListener('click',()=>{if(lastRoute)startNav()});
 $('priceBtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(lastRoute)startNav()}});
