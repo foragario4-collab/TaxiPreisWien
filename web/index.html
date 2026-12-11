@@ -767,7 +767,8 @@ function useTiles(i){
   tileLayer.on('tileload',()=>{ok++});
   tileLayer.on('tileerror',()=>{
     err++;
-    if(err>=3&&ok===0){
+    // erst nach mehreren Fehlern wechseln – kurze Netz-Aussetzer am Handy sollen die TomTom-Karte nicht abschalten
+    if(err>=8&&ok===0){
       if(tileIdx<TILES.length-1)useTiles(tileIdx+1);
       else if(tilesFail){const f=tilesFail;tilesFail=null;f()}
     }
@@ -791,7 +792,10 @@ function glSupported(){
   if(!window.maplibregl||!L.maplibreGL)return false;
   try{const c=document.createElement('canvas');return !!(c.getContext('webgl2')||c.getContext('webgl'))}catch(e){return false}
 }
+let ttRetry=null;
+addEventListener('online',()=>{if(TT_KEY&&baseGL)initBase()});
 function initBase(){
+  clearTimeout(ttRetry);
   const gen=++baseGen;
   if(tileLayer){map.removeLayer(tileLayer);tileLayer=null}
   if(baseGL){try{map.removeLayer(baseGL)}catch(e){}baseGL=null}
@@ -799,7 +803,12 @@ function initBase(){
   // Mit TomTom-Schlüssel: TomTom-Karte als Hauptkarte; klappt sie nicht, die moderne Gratis-Karte
   if(TT_KEY){
     TILES=tomtomList();
-    tilesFail=()=>{if(gen===baseGen)initGL(gen)};
+    tilesFail=()=>{
+      if(gen!==baseGen)return;
+      initGL(gen);
+      // TomTom später nochmal versuchen (z. B. nach Funkloch)
+      clearTimeout(ttRetry);ttRetry=setTimeout(()=>{if(gen===baseGen&&TT_KEY)initBase()},90000);
+    };
     useTiles(0);
     return;
   }
@@ -1962,14 +1971,14 @@ function rampStart(){
   const t0=Date.now();
   const step=()=>{
     const el=Date.now()-t0;
-    v+=el<1500?1:el<3500?2:5;
+    v+=el<1200?1:el<3000?2:5;
     lastRoute.pauschal=v;showPrice();
-    ramp=setTimeout(step,el<1500?110:60);
+    ramp=setTimeout(step,40);
   };
   step();
 }
 function rampStop(){clearTimeout(lpT);if(ramp){clearTimeout(ramp);ramp=null;try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}}
-$('priceBtn').addEventListener('pointerdown',e=>{lpDone=false;lpXY=[e.clientX,e.clientY];rampStop();lpT=setTimeout(rampStart,450)});
+$('priceBtn').addEventListener('pointerdown',e=>{lpDone=false;lpXY=[e.clientX,e.clientY];rampStop();lpT=setTimeout(rampStart,300)});
 $('priceBtn').addEventListener('pointermove',e=>{if(!ramp&&lpXY&&Math.hypot(e.clientX-lpXY[0],e.clientY-lpXY[1])>12)clearTimeout(lpT)});
 ['pointerup','pointercancel','pointerleave'].forEach(n=>$('priceBtn').addEventListener(n,rampStop));
 $('priceBtn').addEventListener('touchmove',e=>{if(ramp)e.preventDefault()},{passive:false});
