@@ -223,6 +223,9 @@ body.meter:not(.nav) .mtr{display:flex}
 .prof-list .r2 span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .badge{flex:none;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--line);color:var(--ink)}
 .badge.m-karte{background:#0a84ff22;color:var(--blue)}.badge.m-bar{background:#1fae5b22;color:#1fae5b}
+.end-sub{color:var(--sub);font-size:14px;margin:2px 0 4px}
+.del-btn{margin-top:10px;width:100%;height:42px;border:0;border-radius:12px;background:#ff3b3018;color:var(--red);font-weight:700;font-size:14px;cursor:pointer}
+.del-btn.armed{background:var(--red);color:#fff}
 .prof-det{display:none;margin-top:8px;font-size:13px;color:var(--sub)}
 .prof-list li.open .prof-det{display:block}
 .prof-det div{display:flex;justify-content:space-between;padding:2px 0}
@@ -415,6 +418,18 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
     <div class="actions">
       <button class="btn" id="billCopy">Kopieren</button>
       <button class="btn primary" id="billOk">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<div class="dlg" id="endDlg">
+  <div class="box">
+    <h2>Fahrt beendet</h2>
+    <div class="bill-price" id="endPrice">€ 0,00</div>
+    <div class="end-sub">Vereinbarter Preis – wie wurde bezahlt?</div>
+    <div class="pay-seg" id="endPay">
+      <button data-v="karte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg>Karte</button>
+      <button data-v="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>Bar</button>
     </div>
   </div>
 </div>
@@ -1578,7 +1593,7 @@ function saveTrip(f,b,price,method){
   store.data.trips.unshift(trip);
   store.data.trips=store.data.trips.slice(0,3000);
   if(p1&&p2){
-    const h={meter:true,from:{lat:p1.lat,lon:p1.lon,label:trip.from,sub:'',gps:false},to:{lat:p2.lat,lon:p2.lon,label:trip.to,sub:'',gps:false},km:trip.km,price,t:Date.now()};
+    const h={meter:true,tripId:trip.id,from:{lat:p1.lat,lon:p1.lon,label:trip.from,sub:'',gps:false},to:{lat:p2.lat,lon:p2.lon,label:trip.to,sub:'',gps:false},km:trip.km,price,t:Date.now()};
     store.data.history.unshift(h);store.data.history=store.data.history.slice(0,10);
     store.save();renderRecent();
     if(!b.atAirport)reverse(p2.lat,p2.lon).then(r=>{if(r&&r.title){trip.to=r.title;h.to.label=r.title;store.save();renderRecent();if($('prof').classList.contains('open'))renderProf()}}).catch(()=>{});
@@ -1598,17 +1613,24 @@ function endTrip(){
   meterUI(false);
   M.done=true;M.end=Date.now();mClear();
   if(M.agreed&&live<=M.agreed+0.001){
-    const b=meterBill();
-    saveTrip(M,b,M.agreed,'vereinbart');
-    const a=M.agreed;M=null;
-    resetAfterTrip();
-    setMsg('Fahrt beendet · vereinbarter Preis '+fmt(a));
+    lastBill=meterBill();
+    $('endPrice').textContent=fmt(M.agreed);
+    $('endDlg').classList.add('open');
     return;
   }
   payMethod=null;markPay();
   fillBill();
   $('bill').classList.add('open');
 }
+// Vereinbarter Preis: ein Tipp auf Karte oder Bar speichert die Fahrt
+$('endPay').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!M||!lastBill)return;
+  const pm=b.dataset.v,a=M.agreed;
+  saveTrip(M,lastBill,a,pm);
+  $('endDlg').classList.remove('open');
+  M=null;resetAfterTrip();
+  setMsg('Gespeichert · '+fmt(a)+' · '+(pm==='karte'?'Karte':'Bar'));
+});
 let payMethod=null;
 function markPay(){[...$('paySeg').children].forEach(b=>b.classList.toggle('on',b.dataset.v===payMethod))}
 $('paySeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;payMethod=b.dataset.v;markPay()});
@@ -1659,7 +1681,7 @@ function renderProf(){
     html+=`<li data-i="${i}"><div class="r1"><span>${hm(t.start)}–${hm(t.end)}</span><span>${fmt(t.price)}</span></div>
       <div class="r2"><span>${esc(t.from)} → ${esc(t.to)}</span><span class="badge m-${esc(t.method)}">${esc(METHOD[t.method]||t.method)}</span></div>
       <div class="r2"><span>${kmTxt(t.km)} · ${t.min} min${t.night?' · Nacht':''}${t.agreed?' · vereinbart '+fmt(t.agreed):''}</span></div>
-      <div class="prof-det">${det}</div></li>`;
+      <div class="prof-det">${det}<button class="del-btn" data-del="${t.id}">Fahrt löschen</button></div></li>`;
   });
   $('profList').innerHTML=html;
 }
@@ -1671,7 +1693,19 @@ $('profBtn').addEventListener('click',()=>{
 $('profClose').addEventListener('click',()=>$('prof').classList.remove('open'));
 $('prof').addEventListener('click',e=>{if(e.target===$('prof'))$('prof').classList.remove('open')});
 $('profRange').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;profRange=b.dataset.v;[...$('profRange').children].forEach(x=>x.classList.toggle('on',x===b));renderProf()});
-$('profList').addEventListener('click',e=>{const li=e.target.closest('li[data-i]');if(li)li.classList.toggle('open')});
+$('profList').addEventListener('click',e=>{
+  const del=e.target.closest('[data-del]');
+  if(del){
+    e.stopPropagation();
+    if(!del.classList.contains('armed')){del.classList.add('armed');del.textContent='Wirklich löschen?';setTimeout(()=>{if(del.isConnected){del.classList.remove('armed');del.textContent='Fahrt löschen'}},3000);return}
+    const id=+del.dataset.del;
+    store.data.trips=(store.data.trips||[]).filter(t=>t.id!==id);
+    store.data.history=store.data.history.filter(h=>h.tripId!==id);
+    store.save();renderProf();renderRecent();
+    return;
+  }
+  const li=e.target.closest('li[data-i]');if(li)li.classList.toggle('open');
+});
 $('profName').addEventListener('change',()=>{store.data.driver=$('profName').value.trim();store.save()});
 $('billCopy').addEventListener('click',async()=>{
   if(!lastBill)return;
