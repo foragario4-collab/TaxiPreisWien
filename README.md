@@ -15,6 +15,22 @@ Beide nutzen denselben Code im Ordner `web/`.
 2. **Settings → Pages → Build and deployment → Source: „GitHub Actions“** auswählen.
 3. **Actions**-Tab öffnen und beide Workflows einmal laufen lassen (passiert bei jedem Upload automatisch).
 
+## Signatur-Schlüssel (einmalig, nötig für Updates)
+
+Settings → Secrets and variables → Actions → **New repository secret**, zwei Einträge:
+
+- `KEYSTORE_BASE64` – der lange Text aus der Datei *Schluessel fuer GitHub*
+- `KEYSTORE_PASSWORD` – das Passwort aus derselben Datei
+
+Ohne diese zwei Secrets baut GitHub keine APK. Datei sicher aufheben: geht der Schlüssel verloren,
+lassen sich Updates nicht mehr über die alte App installieren.
+
+## In-App-Update
+
+Jeder Upload auf GitHub erzeugt automatisch ein Release (Version 1.0.X). Die App prüft beim Start,
+ob es eine neuere Version gibt, und bietet das Update an. Manuell: oben auf „Taxi Preis Wien“ tippen.
+Der Text der Commit-Nachricht erscheint im Update-Fenster als Neuigkeiten.
+
 ## Android-APK
 
 Actions → „Android APK bauen“ → letzter Lauf → unten bei *Artifacts* **TaxiPreisWien-APK** herunterladen,

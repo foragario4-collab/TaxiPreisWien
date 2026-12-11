@@ -36,7 +36,7 @@ button{font-family:inherit}
 /* Kopfzeile */
 .top{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 12px);left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:center;pointer-events:none}
 .glass{background:var(--card);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);box-shadow:var(--shadow)}
-.brand{pointer-events:auto;display:flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 8px;border-radius:22px;font-weight:700;font-size:15px}
+.brand{pointer-events:auto;border:0;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 8px;border-radius:22px;font-weight:700;font-size:15px}
 .brand img{width:28px;height:28px;border-radius:8px;display:block}
 .round{pointer-events:auto;width:48px;height:48px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:var(--blue);padding:0}
 .round svg{width:22px;height:22px;display:block}
@@ -137,6 +137,19 @@ details[open] summary::after{transform:rotate(-90deg)}
 .dlg .seg{margin-top:10px}
 .dlg .actions{margin-top:16px}
 
+/* Update */
+.upd-ver{display:inline-block;margin:0 0 12px;padding:4px 10px;border-radius:999px;background:var(--taxi);color:var(--taxi-ink);font-weight:700;font-size:13px}
+.upd-notes{margin:0 0 4px;padding:12px 14px;border-radius:12px;background:var(--field);font-size:14px;line-height:1.45;white-space:pre-line;max-height:150px;overflow-y:auto;-webkit-user-select:text;user-select:text}
+.upd-notes:empty{display:none}
+.bar{height:8px;border-radius:4px;background:var(--field);overflow:hidden;margin-top:14px;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--taxi);border-radius:4px;transition:width .2s}
+.dlg p.upd-state{white-space:normal;overflow:visible}
+.upd-state{margin:10px 0 0;font-size:14px;color:var(--sub);text-align:center;min-height:20px}
+.upd-state.err{color:var(--red)}
+.toast{position:fixed;z-index:15;left:50%;top:calc(env(safe-area-inset-top) + 68px);transform:translateX(-50%);display:none;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:999px;font-weight:600;font-size:14px;white-space:nowrap;max-width:calc(100vw - 24px)}
+.toast.show{display:flex;animation:fade .25s}
+.toast button{height:36px;border:0;border-radius:18px;padding:0 14px;background:var(--ink);color:var(--bg);font-weight:600;font-size:14px;cursor:pointer}
+
 /* Kartenmarker */
 .me{width:20px;height:20px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 6px rgba(10,132,255,.25),0 2px 6px rgba(0,0,0,.3)}
 .goal{position:relative;width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#111214;border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.35)}
@@ -147,7 +160,7 @@ details[open] summary::after{transform:rotate(-90deg)}
 <div id="map"></div>
 
 <div class="top">
-  <div class="brand glass"><img src="icons/icon-192.png" alt="">Taxi Preis Wien</div>
+  <button class="brand glass" id="brand" aria-label="App-Info und Updates"><img src="icons/icon-192.png" alt="">Taxi Preis Wien</button>
   <button class="round glass" id="locate" aria-label="Mein Standort">
     <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg>
   </button>
@@ -219,6 +232,22 @@ details[open] summary::after{transform:rotate(-90deg)}
     </div>
   </div>
 </div>
+
+<div class="dlg" id="upd">
+  <div class="box">
+    <h2 id="updTitle">Update verfügbar</h2>
+    <span class="upd-ver" id="updVer"></span>
+    <div class="upd-notes" id="updNotes"></div>
+    <div class="bar" id="updBar"><i id="updFill"></i></div>
+    <p class="upd-state" id="updState"></p>
+    <div class="actions">
+      <button class="btn" id="updLater">Später</button>
+      <button class="btn primary" id="updGo">Jetzt aktualisieren</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast glass" id="toast"><span id="toastTxt">Neue Version verfügbar</span><button id="toastBtn">Neu laden</button></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -554,12 +583,80 @@ $('locate').addEventListener('click',()=>{
   locate();
 });
 
+/* ---------- In-App-Update ---------- */
+const REPO='foragario4-collab/TaxiPreisWien';
+const APP=window.AndroidApp||null;
+let updUrl=null,updBusy=false,updLatest=0;
+function updState(t,err){const e=$('updState');e.textContent=t||'';e.className='upd-state'+(err?' err':'')}
+function openUpd(ver,notes){
+  $('updTitle').textContent='Update verfügbar';
+  $('updVer').textContent='Version '+ver;
+  $('updNotes').textContent=notes||'';
+  $('updBar').style.display='none';$('updFill').style.width='0';
+  $('updGo').disabled=false;$('updGo').textContent='Jetzt aktualisieren';
+  $('updLater').textContent='Später';
+  updState('');
+  $('upd').classList.add('open');
+}
+async function checkUpdate(manual){
+  if(!APP){
+    if(manual)setMsg('Die Web-App aktualisiert sich automatisch.');
+    return;
+  }
+  if(manual)setMsg('Suche nach Updates…',false,true);
+  try{
+    const r=await fetch(`https://api.github.com/repos/${REPO}/releases/latest`,{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
+    if(!r.ok)throw new Error('http');
+    const j=await r.json();
+    const latest=parseInt(String(j.tag_name||'').replace(/\D/g,''),10)||0;
+    const cur=APP.versionCode();
+    const asset=(j.assets||[]).find(a=>/\.apk$/i.test(a.name||''));
+    if(latest>cur&&asset){
+      if(!manual&&store.data.skipVersion===latest)return;
+      updUrl=asset.browser_download_url;updLatest=latest;
+      if(manual)setMsg('');
+      openUpd('1.0.'+latest,(j.body||'').trim());
+    }else if(manual){
+      setMsg('Du hast die neueste Version ('+APP.versionName()+').');
+    }
+  }catch(e){
+    if(manual)setMsg('Update-Prüfung fehlgeschlagen – Internet prüfen.',true);
+  }
+}
+$('updGo').addEventListener('click',()=>{
+  if(!APP||!updUrl||updBusy)return;
+  updBusy=true;
+  $('updGo').disabled=true;$('updGo').textContent='Wird geladen…';
+  $('updBar').style.display='block';$('updFill').style.width='0';
+  updState('Update wird heruntergeladen…');
+  APP.download(updUrl);
+});
+$('updLater').addEventListener('click',()=>{
+  if(updBusy)return;
+  if(updLatest){store.data.skipVersion=updLatest;store.save()}
+  $('upd').classList.remove('open');
+});
+window.__updProgress=p=>{$('updFill').style.width=Math.max(0,Math.min(100,p))+'%';updState('Update wird heruntergeladen… '+p+' %')};
+window.__updDone=()=>{updBusy=false;$('updFill').style.width='100%';$('updGo').disabled=false;$('updGo').textContent='Erneut installieren';updState('Installation geöffnet – bitte „Aktualisieren“ tippen.')};
+window.__updNeedPerm=()=>{updState('Bitte bei „Unbekannte Apps installieren“ diese App erlauben und zurückkehren.')};
+window.__updError=m=>{updBusy=false;$('updGo').disabled=false;$('updGo').textContent='Erneut versuchen';updState(m||'Update fehlgeschlagen.',true)};
+$('brand').addEventListener('click',()=>checkUpdate(true));
+
 renderChips();renderRecent();updateLists();
 locate();
+setTimeout(()=>checkUpdate(false),2500);
 
 /* Offline-Cache fürs iPhone (nicht in der Android-App) */
 if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname!=='appassets.androidplatform.net'){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('sw.js').then(reg=>{
+      const ask=w=>{if(w&&navigator.serviceWorker.controller)$('toast').classList.add('show')};
+      if(reg.waiting)ask(reg.waiting);
+      reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed')ask(w)})});
+      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})});
+    }).catch(()=>{});
+  });
+  $('toastBtn').addEventListener('click',()=>location.reload());
 }
 }
 </script>
