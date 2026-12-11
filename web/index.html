@@ -126,10 +126,11 @@ button{font-family:inherit}
 .result{margin-top:14px;display:none}
 .result.show{display:block;animation:up .35s cubic-bezier(.2,.8,.2,1)}
 @keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-.price{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;background:var(--taxi);color:var(--taxi-ink);border-radius:20px;padding:16px 18px;cursor:pointer;transition:transform .12s,box-shadow .2s;box-shadow:0 6px 18px rgba(255,196,0,.28)}
-.price:active{transform:scale(.98)}
-.price .meta .go-pill{display:inline-flex;align-items:center;gap:5px;margin-bottom:8px;padding:6px 12px 6px 9px;border-radius:999px;background:var(--taxi-ink);color:var(--taxi);font-size:14px;font-weight:800}
-.price .meta .go-pill svg{width:14px;height:14px}
+.price{position:relative;overflow:hidden;isolation:isolate;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;background:linear-gradient(135deg,#ffd23a,var(--taxi) 55%,#f5b800);color:var(--taxi-ink);border-radius:20px;padding:16px 18px;cursor:pointer;transition:transform .15s cubic-bezier(.2,.8,.2,1),box-shadow .2s;box-shadow:0 8px 22px rgba(255,196,0,.35),inset 0 1px 0 rgba(255,255,255,.45)}
+/* Glanz, der über den Knopf läuft – zeigt: antippen */
+.price::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%);animation:shine 3.6s ease-in-out 1s infinite}
+@keyframes shine{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+.price:active{transform:scale(.97);box-shadow:0 3px 10px rgba(255,196,0,.3),inset 0 1px 0 rgba(255,255,255,.45)}
 .go-row{display:none!important}
 .price .lbl{font-size:13px;font-weight:600;opacity:.75}
 .price .big{font-size:clamp(38px,11vw,52px);font-weight:800;line-height:1.05;letter-spacing:-.02em;white-space:nowrap}
@@ -351,7 +352,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
   <div class="result" id="result">
     <div class="price" id="priceBtn" role="button" tabindex="0" aria-label="Fahrt starten">
       <div><div class="lbl" id="plbl">Geschätzter Fahrpreis</div><div class="big" id="pbig">–</div></div>
-      <div class="meta"><span class="go-pill"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>Start</span><span id="pkm">–</span><span id="pmin">–</span></div>
+      <div class="meta"><span id="pkm">–</span><span id="pmin">–</span></div>
     </div>
     <div class="live" id="live"><i></i><span id="liveTxt"></span></div>
     <div class="go-row">
@@ -1014,16 +1015,25 @@ const TT_MAN={DEPART:['depart','straight'],STRAIGHT:['continue','straight'],FOLL
   TAKE_EXIT:['off ramp','slight right'],MOTORWAY_EXIT_RIGHT:['off ramp','slight right'],MOTORWAY_EXIT_LEFT:['off ramp','slight left'],
   ROUNDABOUT_CROSS:['roundabout','straight'],ROUNDABOUT_RIGHT:['roundabout','right'],ROUNDABOUT_LEFT:['roundabout','left'],ROUNDABOUT_BACK:['roundabout','uturn'],
   SWITCH_PARALLEL_ROAD:['continue','straight'],SWITCH_MAIN_ROAD:['continue','straight'],TAKE_FERRY:['continue','straight']};
-async function ttRoute(a,b){
+async function ttFetch(a,b,type,alts){
   const c=v=>(+v).toFixed(6);
   const u=TT_PROXY
     ?`${TT_PROXY}/route/${c(a.lat)},${c(a.lon)}:${c(b.lat)},${c(b.lon)}`
-    :`https://api.tomtom.com/routing/1/calculateRoute/${a.lat},${a.lon}:${b.lat},${b.lon}/json?key=${encodeURIComponent(TT_KEY)}&traffic=true&travelMode=car&routeType=fastest&instructionsType=coded&language=de-DE&routeRepresentation=polyline&computeTravelTimeFor=all&sectionType=traffic`;
+    :`https://api.tomtom.com/routing/1/calculateRoute/${a.lat},${a.lon}:${b.lat},${b.lon}/json?key=${encodeURIComponent(TT_KEY)}&traffic=true&travelMode=car&routeType=${type}&instructionsType=coded&language=de-DE&routeRepresentation=polyline&computeTravelTimeFor=all&sectionType=traffic${alts?'&maxAlternatives='+alts:''}`;
   const r=await fetch(u);
   if(!r.ok)throw new Error('tomtom '+r.status);
   const j=await r.json();
-  const rt=j&&j.routes&&j.routes[0];
-  if(!rt)throw new Error('tomtom leer');
+  if(!j||!j.routes||!j.routes.length)throw new Error('tomtom leer');
+  return j.routes.map(ttParse);
+}
+// Mehrere Routen holen: schnellste + 2 Alternativen + kürzeste
+async function ttRoute(a,b){
+  const lists=await Promise.allSettled([ttFetch(a,b,'fastest',2),TT_PROXY?Promise.resolve([]):ttFetch(a,b,'short',0)]);
+  const all=[].concat(...lists.filter(x=>x.status==='fulfilled').map(x=>x.value));
+  if(!all.length)throw (lists[0].reason||new Error('tomtom'));
+  return all;
+}
+function ttParse(rt){
   const coords=[];
   (rt.legs||[]).forEach(l=>(l.points||[]).forEach(q=>coords.push([q.longitude,q.latitude])));
   if(coords.length<2)throw new Error('tomtom punkte');
@@ -1043,16 +1053,24 @@ async function ttRoute(a,b){
   return {distance:sm.lengthInMeters,duration:sm.travelTimeInSeconds,delay:sm.trafficDelayInSeconds||0,traffic:true,jams,geometry:{coordinates:coords},legs:[{steps}]};
 }
 async function osrmRoute(a,b,withSteps){
-  const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson${withSteps?'&steps=true':''}`);
+  const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson&alternatives=3${withSteps?'&steps=true':''}`);
   const j=await r.json();
   if(j.code!=='Ok'||!j.routes||!j.routes.length)throw new Error('osrm');
-  const rt=j.routes[0];
   // OSRM kennt keinen Verkehr: Stadtverkehr pauschal +35 %
-  return {distance:rt.distance,duration:rt.duration*1.35,delay:0,traffic:false,jams:[],geometry:rt.geometry,legs:rt.legs||[{steps:[]}]};
+  return j.routes.map(rt=>({distance:rt.distance,duration:rt.duration*1.35,delay:0,traffic:false,jams:[],geometry:rt.geometry,legs:rt.legs||[{steps:[]}]}));
+}
+function routeCost(rt,b){
+  const sp=splitKm(rt.geometry.coordinates);
+  return calcPrice({km:rt.distance/1000,min:rt.duration/60,toAirport:distM(b,AIRPORT)<2500,...sp}).total;
 }
 async function getRoute(a,b,withSteps){
-  if(TT){try{return await ttRoute(a,b)}catch(e){}}
-  return osrmRoute(a,b,withSteps);
+  let list=null;
+  if(TT){try{list=await ttRoute(a,b)}catch(e){}}
+  if(!list)list=await osrmRoute(a,b,withSteps);
+  // Unter den Routen die günstigste nehmen – bei gleichem Preis die schnellere
+  let best=list[0],bc=routeCost(best,b);
+  for(const rt of list.slice(1)){const c=routeCost(rt,b);if(c<bc-0.001||(Math.abs(c-bc)<0.001&&rt.duration<best.duration)){best=rt;bc=c}}
+  return best;
 }
 
 
@@ -1098,7 +1116,7 @@ function showPrice(){
   if(!lastRoute)return;
   const {km,min}=lastRoute,p=calcPrice(lastRoute);
   lastRoute.price=p.total;
-  $('plbl').textContent=(p.toAirport?'Flughafen':p.outside?'Fahrt aus Wien':'Geschätzter Fahrpreis')+' · '+(p.mode==='nacht'?'Nachttarif':'Tagtarif');
+  $('plbl').textContent=(p.toAirport?'Flughafen':p.outside?'Über Stadtgrenze':'Geschätzter Fahrpreis')+' · '+(p.mode==='nacht'?'Nachttarif':'Tagtarif');
   $('note').textContent=p.toAirport
     ?'Flughafen: Wiener Taxitarif für die ganze Strecke + 18 € Rückfahrt + 2,90 € Ticket.'
     :p.outside
