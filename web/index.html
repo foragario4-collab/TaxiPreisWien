@@ -79,6 +79,10 @@ button{font-family:inherit}
 .clr svg{width:14px;height:14px;display:block}
 .clr.c1{top:8px}.clr.c2{bottom:8px}
 .route input:placeholder-shown+.clr{display:none}
+.use-me{position:absolute;right:54px;top:8px;height:32px;width:auto;box-shadow:none;animation:none;display:none;align-items:center;gap:6px;padding:0 12px 0 10px;border:0;border-radius:16px;background:var(--blue);color:#fff;font:600 14px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.use-me svg{width:14px;height:14px;display:block}
+.use-me:active{transform:scale(.96)}
+#from:placeholder-shown~.use-me{display:flex}
 .route input::placeholder{color:var(--sub)}
 .route hr{border:0;height:1px;background:var(--line);margin:0}
 .swap{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:var(--solid);color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0}
@@ -387,7 +391,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
   <div class="grip"></div>
   <div class="route">
     <span class="dot d1"></span><span class="ln"></span><span class="dot d2"></span>
-    <input id="from" placeholder="Abholort" autocomplete="off" enterkeyhint="search" spellcheck="false"><button class="clr c1" data-clr="from" aria-label="Abholort löschen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <input id="from" placeholder="Abholort" autocomplete="off" enterkeyhint="search" spellcheck="false"><button class="clr c1" data-clr="from" aria-label="Abholort löschen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button class="use-me" id="useMe" aria-label="Mein Standort"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg>Mein Standort</button>
     <hr>
     <input id="to" placeholder="Wohin?" autocomplete="off" enterkeyhint="search" spellcheck="false"><button class="clr c2" data-clr="to" aria-label="Ziel löschen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <button class="swap" id="swap" aria-label="Start und Ziel tauschen">
@@ -903,13 +907,16 @@ function shortName(r){
 }
 
 /* ---------- Standort ---------- */
-let skipFit=false;
+let skipFit=false,fromManual=false;
 function locate(force){
+  if(force)fromManual=false;
+  if(fromManual)return;
   if(!navigator.geolocation){setMsg('Standort wird nicht unterstützt – bitte Abholort eintippen.',true);return}
   setMsg('Standort wird gesucht…',false,true);
   navigator.geolocation.getCurrentPosition(async p=>{
     const lat=p.coords.latitude,lon=p.coords.longitude;
     const hd=p.coords.heading;if(typeof hd==='number'&&isFinite(hd))carHeading=hd;
+    if(fromManual)return;
     state.from={lat,lon,label:'Mein Standort',gps:true};
     $('from').value='Mein Standort';
     placeMarkers();
@@ -2054,7 +2061,7 @@ function onIdlePos(p){
   if(NAV.on||M)return;
   const c=p.coords,here={lat:c.latitude,lon:c.longitude};
   if(c.accuracy>150)return;
-  if(state.from&&!state.from.gps)return;               // Abholort wurde von Hand gesetzt
+  if(fromManual||(state.from&&!state.from.gps))return; // Abholort wird/wurde von Hand gesetzt
   const first=!state.from;
   const moved=state.from?distM(state.from,here):1e9;
   if(typeof c.heading==='number'&&isFinite(c.heading)&&(c.speed||0)>1)carHeading=c.heading;
@@ -2186,11 +2193,15 @@ function markDemo(){const v=store.data.demo===false?'off':'on';[...$('setDemo').
 $('setDemo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;store.data.demo=b.dataset.v==='on';store.save();markDemo();if(store.data.demo)queueNextOrder();else{clearTimeout(nextOrderT);$('order').classList.remove('show')}});
 $('brand').addEventListener('click',markDemo);
 
+/* Blauer Knopf: wieder den eigenen Standort als Abholort */
+$('useMe').addEventListener('mousedown',e=>e.preventDefault());
+$('useMe').addEventListener('click',()=>{$('sugg').innerHTML='';$('from').blur();fromManual=false;locate(true)});
 /* X in den Adressfeldern: schnell löschen */
 document.querySelectorAll('.clr').forEach(b=>{
   b.addEventListener('mousedown',e=>e.preventDefault());
   b.addEventListener('click',()=>{
     const f=b.dataset.clr,inp=$(f);
+    if(f==='from')fromManual=true;   // nicht wieder mit dem Standort füllen – man will tippen
     inp.value='';state[f]=null;$('sugg').innerHTML='';
     placeMarkers();clearRoute();
     keepCaret=true;inp.focus();
