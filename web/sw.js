@@ -1,5 +1,5 @@
 // Offline-Cache für die App-Hülle. Karte, Suche und Route brauchen Internet.
-const CACHE = 'taxipreis-v5';
+const CACHE = 'taxipreis-v6';
 const SHELL = [
   './',
   './index.html',
@@ -28,7 +28,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // Live-Daten nie aus dem Cache
-  if (/nominatim|osrm|basemaps\.cartocdn|tile\.openstreetmap|tomtom/.test(url.hostname)) return;
+  if (/nominatim|osrm|tile\.openstreetmap|tomtom/.test(url.hostname)) return;
 
   // Seite und Einstellungen: zuerst Netz (für Updates), sonst Cache
   if (req.mode === 'navigate' || url.pathname.endsWith('/config.js')) {

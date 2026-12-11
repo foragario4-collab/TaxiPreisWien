@@ -41,6 +41,7 @@ button{font-family:inherit}
 .round{pointer-events:auto;width:48px;height:48px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:var(--blue);padding:0}
 .round svg{width:22px;height:22px;display:block}
 .tools{display:flex;flex-direction:column;gap:10px}
+.base-dark{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88)}
 #trafficBtn{display:none}
 .has-tt #trafficBtn{display:grid}
 #trafficBtn.on{background:var(--blue);color:#fff}
@@ -394,20 +395,24 @@ function calcPrice(km,mins){
 /* ---------- Karte ---------- */
 const dark=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
 const map=L.map('map',{zoomControl:false,attributionControl:true}).setView(VIENNA,13);
-// Kartenquellen: CARTO (schön), bei Problemen automatisch OpenStreetMap
-const TILES=[
-  {url:`https://{s}.basemaps.cartocdn.com/${dark?'dark_all':'rastertiles/voyager'}/{z}/{x}/{y}{r}.png`,opt:{maxZoom:20,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}},
-  {url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',opt:{maxZoom:19,attribution:'© OpenStreetMap'}}
-];
-let tileIdx=0,tileErr=0,tileOk=0,tileLayer=null;
+// Kartenquellen: TomTom (mit Schlüssel), sonst OpenStreetMap – beide ohne Zusatzkonto
+let tileIdx=0,tileLayer=null,TILES=[];
+function baseList(){
+  const l=[];
+  if(TT_KEY)l.push({url:`https://api.tomtom.com/map/1/tile/basic/${dark?'night':'main'}/{z}/{x}/{y}.png?key=${encodeURIComponent(TT_KEY)}&tileSize=256&view=Unified`,opt:{maxZoom:20,attribution:'© TomTom © OpenStreetMap'},inv:false});
+  l.push({url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',opt:{maxZoom:19,attribution:'© OpenStreetMap'},inv:true});
+  return l;
+}
 function useTiles(i){
   if(tileLayer)map.removeLayer(tileLayer);
-  tileIdx=i;tileErr=0;tileOk=0;
-  tileLayer=L.tileLayer(TILES[i].url,TILES[i].opt).addTo(map);
-  tileLayer.on('tileload',()=>{tileOk++});
-  tileLayer.on('tileerror',()=>{tileErr++;if(tileErr>=4&&tileOk===0&&tileIdx<TILES.length-1)useTiles(tileIdx+1)});
+  tileIdx=i;
+  let err=0,ok=0;
+  const t=TILES[i];
+  tileLayer=L.tileLayer(t.url,{...t.opt,className:(t.inv&&dark)?'base-dark':'',zIndex:1}).addTo(map);
+  tileLayer.on('tileload',()=>{ok++});
+  tileLayer.on('tileerror',()=>{err++;if(err>=3&&ok===0&&tileIdx<TILES.length-1)useTiles(tileIdx+1)});
 }
-useTiles(0);
+function initBase(){TILES=baseList();useTiles(0)}
 const meIcon=L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[20,20],iconAnchor:[10,10]});
 const goalIcon=L.divIcon({className:'',html:'<div class="goal"></div>',iconSize:[30,30],iconAnchor:[15,30]});
 let fromMarker=null,toMarker=null,routeLine=null,routeCasing=null,lastRoute=null;
@@ -521,6 +526,7 @@ function refreshTT(){
   document.body.classList.toggle('has-tt',TT);
 }
 refreshTT();
+initBase();
 const TT_MAN={DEPART:['depart','straight'],STRAIGHT:['continue','straight'],FOLLOW:['continue','straight'],
   KEEP_RIGHT:['fork','slight right'],BEAR_RIGHT:['turn','slight right'],TURN_RIGHT:['turn','right'],SHARP_RIGHT:['turn','sharp right'],
   KEEP_LEFT:['fork','slight left'],BEAR_LEFT:['turn','slight left'],TURN_LEFT:['turn','left'],SHARP_LEFT:['turn','sharp left'],
@@ -812,7 +818,7 @@ $('setUpd').addEventListener('click',()=>{$('set').classList.remove('open');chec
 $('setKey').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('setOk').click()}});
 $('setOk').addEventListener('click',async()=>{
   const k=cleanKey($('setKey').value);
-  store.data.ttKey=k;store.save();refreshTT();
+  store.data.ttKey=k;store.save();refreshTT();initBase();
   if(!k){setTraffic(false);setHint('Live-Verkehr ist aus.');if(state.to)route();return}
   setHint('Schlüssel wird geprüft…');
   const a=state.from||{lat:VIENNA[0],lon:VIENNA[1]};
