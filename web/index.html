@@ -231,7 +231,7 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .tog.on{background:var(--ink);color:var(--bg)}
 .pay2{display:flex;flex-direction:column;gap:10px;margin-top:14px}
 /* Bezahl-Zeilen im Apple-Stil, hell und dunkel */
-.pay-row{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:18px;padding:12px 14px 12px 12px;cursor:pointer;text-align:left;font-family:inherit;transition:transform .12s,box-shadow .2s}
+.pay-row{display:flex;align-items:center;justify-content:center;width:100%;border:0;border-radius:18px;padding:0 12px;min-height:72px;cursor:pointer;font-family:inherit;transition:transform .12s,box-shadow .2s}
 .pay-row:active{transform:scale(.98)}
 .pay-ic{flex:none;width:44px;height:44px;border-radius:13px;display:grid;place-items:center}
 .pay-ic svg{width:24px;height:24px}
@@ -241,9 +241,10 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .chev{flex:none;width:18px;height:18px;opacity:.45}
 .pay-card{background:var(--field);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
 .pay-card .pay-ic{background:var(--blue);color:#fff}
-.marks{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.marks img{height:22px;width:auto;display:block}
-.pay-cash{background:linear-gradient(135deg,#34c759 0%,#22a94f 55%,#1a9445 100%);color:#fff;box-shadow:0 8px 20px rgba(34,169,79,.32),inset 0 1px 0 rgba(255,255,255,.28);min-height:68px}
+.marks{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:nowrap}
+.marks img{height:30px;width:auto;display:block;min-width:0;flex:0 1 auto;object-fit:contain}
+@media (max-width:360px){.marks img{height:25px}.marks{gap:5px}}
+.pay-cash{background:linear-gradient(135deg,#34c759 0%,#22a94f 55%,#1a9445 100%);color:#fff;box-shadow:0 8px 20px rgba(34,169,79,.32),inset 0 1px 0 rgba(255,255,255,.28);font-size:22px;font-weight:800;letter-spacing:-.01em}
 .pay-cash .pay-ic{background:rgba(255,255,255,.2);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
 .pay-cash .chev{opacity:.8}
 .pay-card.on{box-shadow:inset 0 0 0 2px var(--blue)}
@@ -269,8 +270,9 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .order-bar i{display:block;height:100%;width:100%;background:var(--taxi);transform-origin:left;animation:shrink var(--od,15s) linear forwards}
 @keyframes shrink{to{transform:scaleX(0)}}
 .order-btns{display:flex;gap:8px}
-.order-x{width:34px;height:34px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0;margin:-4px -4px 0 0}
-.order-x svg{width:16px;height:16px}
+.order-x{width:48px;height:48px;border:0;border-radius:13px;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0;margin:-6px -6px 0 0;transition:transform .12s}
+.order-x:active{transform:scale(.94)}
+.order-x svg{width:22px;height:22px}
 .order-btns button{height:54px;border:0;border-radius:16px;font-weight:800;font-size:17px;cursor:pointer}
 .order-no{flex:1;background:rgba(255,255,255,.12);color:#fff}
 .order-yes{flex:1;height:58px;background:var(--taxi);color:var(--taxi-ink);font-size:18px}
@@ -493,16 +495,10 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
     </div>
     <div class="bill-rows" id="billRows"></div>
     <div class="pay2" id="paySeg">
-      <button data-v="karte" class="pay-row pay-card">
-        <span class="pay-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19M6.5 15h4"/></svg></span>
-        <span class="pay-tx"><b>Kartenzahlung</b><span class="marks"><img src="pay/visa.png" alt="Visa"><img src="pay/mastercard.png" alt="Mastercard"><img src="pay/amex.png" alt="American Express"><img src="pay/applepay.png" alt="Apple Pay"><img src="pay/googlepay.png" alt="Google Pay"></span></span>
-        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+      <button data-v="karte" class="pay-row pay-card" aria-label="Kartenzahlung">
+        <span class="marks"><img src="pay/visa.png" alt="Visa"><img src="pay/mastercard.png" alt="Mastercard"><img src="pay/amex.png" alt="American Express"><img src="pay/applepay.png" alt="Apple Pay"><img src="pay/googlepay.png" alt="Google Pay"></span>
       </button>
-      <button data-v="bar" class="pay-row pay-cash">
-        <span class="pay-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6.5" width="20" height="11" rx="2.2"/><circle cx="12" cy="12" r="2.7"/><path d="M5.5 10v4M18.5 10v4"/></svg></span>
-        <span class="pay-tx"><b>Barzahlung</b><small>Betrag in bar erhalten</small></span>
-        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
-      </button>
+      <button data-v="bar" class="pay-row pay-cash">Barzahlung</button>
     </div>
     <div class="actions">
       <button class="btn" id="billCopy">Kopieren</button>
@@ -536,7 +532,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 </div>
 
 <div class="order" id="order" role="dialog" aria-label="Neuer Auftrag">
-  <div class="order-h"><span><b>Neuer Auftrag</b> · Demo</span><button class="order-x" id="orderNo" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="order-h"><span><b>Neuer Auftrag</b></span><button class="order-x" id="orderNo" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="order-eta" id="orderEta">– Min. entfernt</div>
   <div class="order-adr" id="orderPick">–<small id="orderPickSub"></small></div>
   <div class="order-adr" style="margin-top:8px;color:rgba(255,255,255,.8)">→ <span id="orderDest">–</span></div>
