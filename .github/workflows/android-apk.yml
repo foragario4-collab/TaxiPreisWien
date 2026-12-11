@@ -15,17 +15,6 @@ jobs:
       - name: Code holen
         uses: actions/checkout@v4
 
-      - name: Signatur-Schlüssel prüfen
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::error::Secrets KEYSTORE_BASE64 und KEYSTORE_PASSWORD fehlen (Settings → Secrets and variables → Actions)."
-            exit 1
-          fi
-          echo "$KEYSTORE_BASE64" | tr -d ' \n\r' | base64 -d > app/release.keystore
-
       - name: Java 17
         uses: actions/setup-java@v4
         with:
@@ -37,14 +26,25 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           PW="$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d ' \n\r\t')"
+          if [ -z "$PW" ]; then
+            echo "::error::Secret KEYSTORE_PASSWORD fehlt (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
           echo "::add-mask::$PW"
           echo "KS_PASS=$PW" >> "$GITHUB_ENV"
-          echo "Schlüssel: $(stat -c %s app/release.keystore) Bytes (erwartet 2622) · Passwort: ${#PW} Zeichen (erwartet 24)"
+          # Schlüssel liegt verschlüsselt im Repo und wird nur hier mit dem Passwort entschlüsselt
+          printf '%s' "$PW" > ks.pass
+          if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in app/release.keystore.enc -out app/release.keystore -pass file:ks.pass; then
+            rm -f ks.pass
+            echo "::error::Passwort passt nicht – Secret KEYSTORE_PASSWORD prüfen."
+            exit 1
+          fi
+          rm -f ks.pass
           if keytool -list -keystore app/release.keystore -storetype pkcs12 -storepass "$PW" -alias taxipreis > keytool.log 2>&1; then
             echo "Schlüssel ok"
           else
             sed "s/$PW/***/g" keytool.log
-            echo "::error::Schlüssel oder Passwort stimmt nicht. Beide Secrets nochmal genau aus der Datei kopieren."
+            echo "::error::Schlüssel konnte nicht gelesen werden."
             exit 1
           fi
 

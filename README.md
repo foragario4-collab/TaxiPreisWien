@@ -17,13 +17,9 @@ Beide nutzen denselben Code im Ordner `web/`.
 
 ## Signatur-Schlüssel (einmalig, nötig für Updates)
 
-Settings → Secrets and variables → Actions → **New repository secret**, zwei Einträge:
-
-- `KEYSTORE_BASE64` – der lange Text aus der Datei *Schluessel fuer GitHub*
-- `KEYSTORE_PASSWORD` – das Passwort aus derselben Datei
-
-Ohne diese zwei Secrets baut GitHub keine APK. Datei sicher aufheben: geht der Schlüssel verloren,
-lassen sich Updates nicht mehr über die alte App installieren.
+Der Schlüssel liegt verschlüsselt in `app/release.keystore.enc`. GitHub entschlüsselt ihn beim Bauen mit dem
+Secret `KEYSTORE_PASSWORD` (Settings → Secrets and variables → Actions). Das Passwort sicher aufheben:
+geht es verloren, lassen sich Updates nicht mehr über die alte App installieren.
 
 ## In-App-Update
 
