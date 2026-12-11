@@ -1967,8 +1967,9 @@ $('meterBtn').addEventListener('click',()=>startNav());
 let lpT=null,lpDone=false,lpXY=null;
 function openPausch(){
   if(!lastRoute)return;
-  if(!lastRoute.outside){setMsg('Pauschalpreis nur bei Fahrten aus Wien hinaus.');setTimeout(()=>{if($('msg').textContent.startsWith('Pauschal'))setMsg('')},2500);return}
+  if(!lastRoute.outside&&!lastRoute.toAirport){setMsg('Pauschalpreis nur bei Fahrten aus Wien hinaus.');setTimeout(()=>{if($('msg').textContent.startsWith('Pauschal'))setMsg('')},2500);return}
   try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
+  $('pdSub').textContent=lastRoute.toAirport?'Flughafenfahrt':'Fahrt aus Wien hinaus';
   $('pdIn').value=lastRoute.pauschal?String(lastRoute.pauschal).replace('.',','):'';
   $('pdIn').placeholder=fmt(calcPrice(lastRoute).total).replace('€','').trim();
   $('pdlg').classList.add('open');setTimeout(()=>$('pdIn').focus(),60);
