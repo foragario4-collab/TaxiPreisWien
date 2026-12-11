@@ -354,7 +354,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
   </div>
 
   <div id="recentWrap">
-    <div class="head"><h3>Letzte Fahrten</h3><button class="link" id="clearHist">Verlauf löschen</button></div>
+    <div class="head"><h3>Letzte Adressen</h3><button class="link" id="clearHist">Löschen</button></div>
     <ul class="recent" id="recent"></ul>
   </div>
 </section>
@@ -1112,19 +1112,26 @@ function when(t){
 function renderRecent(){
   const h=store.data.history;
   $('clearHist').style.display=h.length?'':'none';
-  $('recent').innerHTML=h.length?h.map((x,i)=>`<li data-i="${i}"><span class="ico">${ICONS.clock}</span><span class="txt"><b>${esc(x.to.label)}</b><small>${x.meter?'Taxameter · ':''}${esc(when(x.t))} · ${kmTxt(x.km)}${x.from.gps||x.meter?'':' · von '+esc(x.from.label)}</small></span><span class="pr">${fmt(x.price)}</span></li>`).join(''):'<li class="empty-note" style="cursor:default">Deine Fahrten erscheinen hier automatisch.</li>';
+  // Nur Adressen: jedes Ziel einmal, das neueste zuerst
+  const seen=new Set(),items=[];
+  h.forEach((x,i)=>{
+    const lb=x&&x.to&&x.to.label;
+    if(!lb||lb==='Fahrtende'||lb==='Gewählter Punkt')return;
+    const k=lb.toLowerCase();if(seen.has(k))return;seen.add(k);
+    items.push({i,lb,sub:x.to.sub||''});
+  });
+  $('recent').innerHTML=items.length?items.map(it=>`<li data-i="${it.i}"><span class="ico">${ICONS.pin}</span><span class="txt"><b>${esc(it.lb)}</b>${it.sub?`<small>${esc(it.sub)}</small>`:''}</span></li>`).join(''):'<li class="empty-note" style="cursor:default">Deine Ziele erscheinen hier automatisch.</li>';
 }
 $('recent').addEventListener('click',e=>{
   const li=e.target.closest('li[data-i]');if(!li)return;
   const x=store.data.history[+li.dataset.i];if(!x)return;
-  if(!x.from.gps||!state.from||!state.from.gps){state.from={...x.from};$('from').value=x.from.label}
-  setPlace('to',{...x.to});
+  setPlace('to',{lat:x.to.lat,lon:x.to.lon,label:x.to.label,sub:x.to.sub||''});
 });
 let clearArmed=false;
 $('clearHist').addEventListener('click',()=>{
   if(!clearArmed){clearArmed=true;$('clearHist').textContent='Wirklich löschen?';$('clearHist').style.color='var(--red)';
-    setTimeout(()=>{clearArmed=false;$('clearHist').textContent='Verlauf löschen';$('clearHist').style.color=''},3000);return}
-  store.data.history=[];store.save();clearArmed=false;$('clearHist').textContent='Verlauf löschen';$('clearHist').style.color='';renderRecent();
+    setTimeout(()=>{clearArmed=false;$('clearHist').textContent='Löschen';$('clearHist').style.color=''},3000);return}
+  store.data.history=[];store.save();clearArmed=false;$('clearHist').textContent='Löschen';$('clearHist').style.color='';renderRecent();
 });
 
 /* ---------- Gespeicherte Orte (Favoriten) ---------- */
