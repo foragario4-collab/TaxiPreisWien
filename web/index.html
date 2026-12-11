@@ -242,9 +242,10 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .pay-card{background:var(--field);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
 .pay-card .pay-ic{background:var(--blue);color:#fff}
 /* Logos groß: oben Karten, unten Apple Pay / Google Pay */
-.marks{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:14px 4px;max-width:330px;margin:0 auto}
-.marks img{height:44px;width:auto;display:block;object-fit:contain}
-@media (max-width:370px){.marks img{height:38px}.marks{gap:8px}}
+.marks{display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 0}
+.mrow{display:flex;align-items:center;justify-content:center;gap:8px}
+.marks img{height:40px;width:auto;display:block;object-fit:contain}
+@media (max-width:370px){.marks img{height:34px}.mrow{gap:6px}}
 .pay-cash{background:linear-gradient(135deg,#34c759 0%,#22a94f 55%,#1a9445 100%);color:#fff;box-shadow:0 8px 20px rgba(34,169,79,.32),inset 0 1px 0 rgba(255,255,255,.28);font-size:22px;font-weight:800;letter-spacing:-.01em}
 .pay-cash .pay-ic{background:rgba(255,255,255,.2);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
 .pay-cash .chev{opacity:.8}
@@ -497,7 +498,10 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
     <div class="bill-rows" id="billRows"></div>
     <div class="pay2" id="paySeg">
       <button data-v="karte" class="pay-row pay-card" aria-label="Kartenzahlung">
-        <span class="marks"><img src="pay/visa.png" alt="Visa"><img src="pay/mastercard.png" alt="Mastercard"><img src="pay/amex.png" alt="American Express"><img src="pay/applepay.png" alt="Apple Pay"><img src="pay/googlepay.png" alt="Google Pay"></span>
+        <span class="marks">
+          <span class="mrow"><img src="pay/visa.png" alt="Visa"><img src="pay/mastercard.png" alt="Mastercard"><img src="pay/maestro.png" alt="Maestro"><img src="pay/amex.png" alt="American Express"></span>
+          <span class="mrow"><img src="pay/applepay.png" alt="Apple Pay"><img src="pay/googlepay.png" alt="Google Pay"><img src="pay/paypal.png" alt="PayPal"><img src="pay/kontaktlos.png" alt="Kontaktlos"></span>
+        </span>
       </button>
       <button data-v="bar" class="pay-row pay-cash">Barzahlung</button>
     </div>
@@ -633,6 +637,8 @@ const fmt=n=>n.toLocaleString('de-AT',{style:'currency',currency:'EUR'});
 const round20=n=>Math.ceil(n*5-1e-9)/5;
 // Taxameter springt in 20-Cent-Schritten: jede Zeile abrunden
 const f20=n=>Math.floor(Math.max(0,n)*5+1e-9)/5;
+// Hausnummer mit Stiege/Tür: „4 2 6“ oder „4;2;6“ → „4/2/6“
+const normHn=h=>String(h||'').trim().replace(/\s*[;,]\s*|\s+/g,'/').replace(/\/{2,}/g,'/');
 const kmTxt=n=>n.toFixed(1).replace('.',',')+' km';
 
 const state={from:null,to:null,pax:1,tarif:'auto',active:'to'};
@@ -871,7 +877,7 @@ function clearRoute(){
 
 function shortName(r){
   const a=r.address||{};
-  const street=[a.road||a.pedestrian||a.square||a.footway,a.house_number].filter(Boolean).join(' ');
+  const street=[a.road||a.pedestrian||a.square||a.footway,normHn(a.house_number)].filter(Boolean).join(' ');
   const title=r.name||street||(r.display_name||'').split(',')[0]||'Unbekannter Ort';
   const sub=[street&&street!==title?street:'',[a.postcode,a.city||a.town||a.village||a.municipality].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   return {title,sub};
@@ -949,7 +955,7 @@ async function photon(q,c){
     const p=f.properties||{},g=f.geometry&&f.geometry.coordinates;
     if(!g)continue;
     const isStreet=p.type==='street'||(p.osm_key==='highway'&&!p.housenumber);
-    const hn=p.housenumber||'';
+    const hn=normHn(p.housenumber);
     const street=p.street||(isStreet?p.name:'')||'';
     const title=hn?((street||p.name||'')+' '+hn).trim():(p.name||street);
     if(!title)continue;
