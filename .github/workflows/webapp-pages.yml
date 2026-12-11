@@ -46,6 +46,11 @@ jobs:
             "https://nominatim.openstreetmap.org/lookup?osm_ids=R109166&polygon_geojson=1&polygon_threshold=0.0003&format=json" -o /tmp/wien.json \
             && python3 -c "import json;d=json.load(open('/tmp/wien.json'));g=d[0]['geojson'];assert g['type'] in ('Polygon','MultiPolygon');json.dump(g,open('web/vendor/wien.json','w'),separators=(',',':'))" \
             || echo "Stadtgrenze fehlt – App nimmt grobe Grenze"
+          # Zielpunkt Flughafen: VIE Terminal 3 (Abflug) aus OpenStreetMap
+          curl -fsSL --retry 3 -A "TaxiPreisWien-Build (github.com/foragario4-collab/TaxiPreisWien)" \
+            "https://nominatim.openstreetmap.org/search?q=Terminal%203%2C%20Flughafen%20Wien&format=json&limit=5&viewbox=16.52,48.14,16.61,48.09&bounded=1" -o /tmp/vie.json \
+            && python3 -c "import json;d=json.load(open('/tmp/vie.json'));t=[x for x in d if '3' in x.get('display_name','')] or d;x=t[0];json.dump({'lat':float(x['lat']),'lon':float(x['lon']),'name':x['display_name']},open('web/vendor/airport.json','w'));print('Flughafen-Punkt:',x['lat'],x['lon'],x['display_name'])" \
+            || echo "Flughafen-Punkt fehlt – App nimmt Ersatzpunkt"
           ls -la web/vendor
 
       - name: Pages vorbereiten

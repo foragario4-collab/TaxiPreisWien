@@ -394,8 +394,12 @@ const state={from:null,to:null,pax:store.data.pax===5?5:1,tarif:['auto','tag','n
 
 const NOTE_WIEN='Schätzung nach dem Wiener Taxitarif (Tag 3,80 € + 0,95 €/km bis 5 km, danach 0,58 €/km; Nacht 23–6 Uhr, Sonn- und Feiertag +15 %). Der echte Taxameterpreis hängt vom Verkehr ab.';
 /* Stadtgrenze Wien: genaue Grenze wird beim Build geladen, sonst grobe Ersatz-Grenze */
-// Flughafen Wien/Schwechat – Zielpunkt Terminal 3, Abflug (ganz hinten). VORLÄUFIG, wird durch genaue Koordinaten ersetzt.
-const AIRPORT={lat:48.1210,lon:16.5665,title:'Flughafen Wien/Schwechat',sub:'Terminal 3 · Abflug'};
+// Flughafen Wien/Schwechat – Ziel: VIE Terminal 3, Abflugstraße.
+// Der genaue Punkt wird beim Build aus OpenStreetMap geholt (vendor/airport.json), sonst dieser Ersatzpunkt.
+const AIRPORT={lat:48.1210,lon:16.5665,title:'Flughafen Wien/Schwechat',sub:'VIE Terminal 3 · Abflug'};
+fetch('vendor/airport.json').then(r=>r.ok?r.json():null).then(j=>{
+  if(j&&isFinite(j.lat)&&isFinite(j.lon)&&Math.abs(j.lat-48.12)<0.05&&Math.abs(j.lon-16.56)<0.06){AIRPORT.lat=+j.lat;AIRPORT.lon=+j.lon}
+}).catch(()=>{});
 let WIEN=[[[16.390,48.322],[16.450,48.310],[16.500,48.280],[16.550,48.250],[16.578,48.200],[16.550,48.150],[16.480,48.130],[16.420,48.122],[16.380,48.122],[16.330,48.118],[16.270,48.120],[16.195,48.140],[16.180,48.180],[16.190,48.220],[16.240,48.260],[16.300,48.280],[16.360,48.300],[16.390,48.322]]];
 function inRing(lon,lat,ring){
   let c=false;
@@ -661,13 +665,12 @@ function isAirportQuery(q){
   if(t.length<3)return false;
   return AIRPORT_WORDS.some(w=>w.startsWith(t)||(t.length>=5&&editDist(t,w.slice(0,t.length))<=(t.length>=8?2:1))||t.startsWith(w));
 }
-const isAirportItem=it=>/flughafen|airport|terminal|vienna international/i.test(it.title+' '+(it.sub||''))||distM(it,AIRPORT)<3000;
 function withAirport(q,res){
   if(!isAirportQuery(q))return res;
   const ref=state.from||null;
   let sub=AIRPORT.sub;
   if(ref){const km=distM(ref,AIRPORT)/1000;sub=km.toFixed(1).replace('.',',')+' km · '+sub}
-  return [{lat:AIRPORT.lat,lon:AIRPORT.lon,title:AIRPORT.title,sub,street:false,airport:true}].concat(res.filter(r=>!isAirportItem(r))).slice(0,7);
+  return [{lat:AIRPORT.lat,lon:AIRPORT.lon,title:AIRPORT.title,sub,street:false,airport:true}].concat(res).slice(0,8);
 }
 // Passende Treffer, die nächsten zuerst (genaue Treffer vor Tippfehler-Treffern)
 function pick(q,list){
@@ -703,10 +706,10 @@ async function search(q){
         try{list=list.concat(await photon(short,c));res=pick(q,list)}catch(e){}
       }
     }
-    if(!res.length&&!isAirportQuery(q))res=pick(q,await searchNominatim(q).catch(()=>[]));
+    if(!res.length)res=pick(q,await searchNominatim(q).catch(()=>[]));
     return withAirport(q,res);
   }catch(e){
-    return withAirport(q,isAirportQuery(q)?[]:pick(q,await searchNominatim(q).catch(()=>[])));
+    return withAirport(q,pick(q,await searchNominatim(q).catch(()=>[])));
   }
 }
 
