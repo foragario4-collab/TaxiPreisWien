@@ -34,12 +34,20 @@ button{font-family:inherit}
 .leaflet-bottom{bottom:var(--sheet-h,300px)}
 
 /* Kopfzeile */
-.top{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 12px);left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.top{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 12px);left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
 .glass{background:var(--card);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);box-shadow:var(--shadow)}
-.brand{pointer-events:auto;border:0;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 8px;border-radius:22px;font-weight:700;font-size:15px}
+.brand{pointer-events:auto;border:0;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:8px;height:48px;padding:0 16px 0 8px;border-radius:22px;font-weight:700;font-size:15px}
 .brand img{width:28px;height:28px;border-radius:8px;display:block}
 .round{pointer-events:auto;width:48px;height:48px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:var(--blue);padding:0}
 .round svg{width:22px;height:22px;display:block}
+.tools{display:flex;flex-direction:column;gap:10px}
+#trafficBtn{display:none}
+.has-tt #trafficBtn{display:grid}
+#trafficBtn.on{background:var(--blue);color:#fff}
+.live{display:none;align-items:center;gap:8px;margin:8px 2px 0;font-size:13.5px;font-weight:600;color:var(--sub)}
+.live.show{display:flex}
+.live i{flex:none;width:9px;height:9px;border-radius:50%;background:#1fae5b}
+.live.slow i{background:#ff9f0a}.live.jam i{background:#ff3b30}
 
 /* Bottom Sheet */
 .sheet{position:fixed;z-index:6;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;border-radius:26px 26px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));max-height:80vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
@@ -187,9 +195,14 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 
 <div class="top">
   <button class="brand glass" id="brand" aria-label="App-Info und Updates"><img src="icons/icon-192.png" alt="">Taxi Preis Wien</button>
-  <button class="round glass" id="locate" aria-label="Mein Standort">
-    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg>
-  </button>
+  <div class="tools">
+    <button class="round glass" id="locate" aria-label="Mein Standort">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg>
+    </button>
+    <button class="round glass" id="trafficBtn" aria-label="Live-Verkehr anzeigen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="8" y="2.5" width="8" height="19" rx="3"/><circle cx="12" cy="7" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="17" r="1.6" fill="currentColor"/></svg>
+    </button>
+  </div>
 </div>
 
 <section class="sheet glass" id="sheet">
@@ -226,6 +239,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
       <div><div class="lbl" id="plbl">Geschätzter Fahrpreis</div><div class="big" id="pbig">–</div></div>
       <div class="meta"><span id="pkm">–</span><span id="pmin">–</span></div>
     </div>
+    <div class="live" id="live"><i></i><span id="liveTxt"></span></div>
     <button class="btn go" id="navBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg>Navigation starten</button>
     <div class="actions">
       <button class="btn" id="saveBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>Ziel speichern</button>
@@ -286,6 +300,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 
 <div class="toast glass" id="toast"><span id="toastTxt">Neue Version verfügbar</span><button id="toastBtn">Neu laden</button></div>
 
+<script src="config.js"></script>
 <script src="vendor/leaflet.js"></script>
 <script>if(!window.L)document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">')</script>
 <script>
@@ -475,23 +490,90 @@ map.on('click',async e=>{
   try{const r=await reverse(lat,lng);if(r&&state.to&&state.to.lat===lat){state.to.label=r.title;state.to.sub=r.sub;$('to').value=r.title;addHistory()}}catch(err){}
 });
 
-/* ---------- Route (OSRM) ---------- */
+/* ---------- Routing: TomTom mit Live-Verkehr, sonst OSRM ---------- */
+const TT=String(window.TOMTOM_KEY||'').trim();
+if(TT)document.body.classList.add('has-tt');
+const TT_MAN={DEPART:['depart','straight'],STRAIGHT:['continue','straight'],FOLLOW:['continue','straight'],
+  KEEP_RIGHT:['fork','slight right'],BEAR_RIGHT:['turn','slight right'],TURN_RIGHT:['turn','right'],SHARP_RIGHT:['turn','sharp right'],
+  KEEP_LEFT:['fork','slight left'],BEAR_LEFT:['turn','slight left'],TURN_LEFT:['turn','left'],SHARP_LEFT:['turn','sharp left'],
+  MAKE_UTURN:['turn','uturn'],TRY_MAKE_UTURN:['turn','uturn'],
+  ENTER_MOTORWAY:['on ramp','straight'],ENTER_FREEWAY:['on ramp','straight'],ENTER_HIGHWAY:['on ramp','straight'],ENTRANCE_RAMP:['on ramp','straight'],
+  TAKE_EXIT:['off ramp','slight right'],MOTORWAY_EXIT_RIGHT:['off ramp','slight right'],MOTORWAY_EXIT_LEFT:['off ramp','slight left'],
+  ROUNDABOUT_CROSS:['roundabout','straight'],ROUNDABOUT_RIGHT:['roundabout','right'],ROUNDABOUT_LEFT:['roundabout','left'],ROUNDABOUT_BACK:['roundabout','uturn'],
+  SWITCH_PARALLEL_ROAD:['continue','straight'],SWITCH_MAIN_ROAD:['continue','straight'],TAKE_FERRY:['continue','straight']};
+async function ttRoute(a,b){
+  const u=`https://api.tomtom.com/routing/1/calculateRoute/${a.lat},${a.lon}:${b.lat},${b.lon}/json?key=${encodeURIComponent(TT)}&traffic=true&travelMode=car&routeType=fastest&instructionsType=coded&language=de-DE&routeRepresentation=polyline&computeTravelTimeFor=all`;
+  const r=await fetch(u);
+  if(!r.ok)throw new Error('tomtom '+r.status);
+  const j=await r.json();
+  const rt=j&&j.routes&&j.routes[0];
+  if(!rt)throw new Error('tomtom leer');
+  const coords=[];
+  (rt.legs||[]).forEach(l=>(l.points||[]).forEach(q=>coords.push([q.longitude,q.latitude])));
+  if(coords.length<2)throw new Error('tomtom punkte');
+  const ins=(rt.guidance&&rt.guidance.instructions)||[];
+  const steps=ins.filter(x=>x&&x.point).map(x=>{
+    const code=String(x.maneuver||'');
+    let tm=TT_MAN[code];
+    if(!tm&&code.indexOf('ARRIVE')===0)tm=['arrive','straight'];
+    tm=tm||['continue','straight'];
+    return {maneuver:{type:tm[0],modifier:tm[1],location:[x.point.longitude,x.point.latitude],exit:x.roundaboutExitNumber},name:x.street||((x.roadNumbers||[])[0])||''};
+  });
+  if(!steps.length||steps[0].maneuver.type!=='depart')steps.unshift({maneuver:{type:'depart',modifier:'straight',location:coords[0]},name:''});
+  if(steps[steps.length-1].maneuver.type!=='arrive')steps.push({maneuver:{type:'arrive',modifier:'straight',location:coords[coords.length-1]},name:''});
+  const sm=rt.summary||{};
+  return {distance:sm.lengthInMeters,duration:sm.travelTimeInSeconds,delay:sm.trafficDelayInSeconds||0,traffic:true,geometry:{coordinates:coords},legs:[{steps}]};
+}
+async function osrmRoute(a,b,withSteps){
+  const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson${withSteps?'&steps=true':''}`);
+  const j=await r.json();
+  if(j.code!=='Ok'||!j.routes||!j.routes.length)throw new Error('osrm');
+  const rt=j.routes[0];
+  // OSRM kennt keinen Verkehr: Stadtverkehr pauschal +35 %
+  return {distance:rt.distance,duration:rt.duration*1.35,delay:0,traffic:false,geometry:rt.geometry,legs:rt.legs||[{steps:[]}]};
+}
+async function getRoute(a,b,withSteps){
+  if(TT){try{return await ttRoute(a,b)}catch(e){}}
+  return osrmRoute(a,b,withSteps);
+}
+
+/* Live-Verkehr auf der Karte */
+let trafficLayer=null,trafficOn=!!TT&&store.data.traffic!==false;
+function setTraffic(on){
+  trafficOn=on;
+  if(trafficLayer){map.removeLayer(trafficLayer);trafficLayer=null}
+  $('trafficBtn').classList.toggle('on',on);
+  if(!on||!TT)return;
+  const k=encodeURIComponent(TT);
+  const urls=[
+    `https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${k}&tileSize=256`,
+    `https://api.tomtom.com/maps/orbis/traffic/flow/raster/tile/{z}/{x}/{y}?apiVersion=2&style=${dark?'dark':'light'}&tileSize=256&key=${k}`
+  ];
+  let i=0;
+  const make=()=>{
+    let err=0,ok=0;
+    trafficLayer=L.tileLayer(urls[i],{maxZoom:20,opacity:.9,zIndex:5,attribution:'Verkehr © TomTom'}).addTo(map);
+    trafficLayer.on('tileload',()=>{ok++});
+    trafficLayer.on('tileerror',()=>{err++;if(err>=4&&ok===0&&i<urls.length-1){map.removeLayer(trafficLayer);i++;make()}});
+  };
+  make();
+}
+$('trafficBtn').addEventListener('click',()=>{setTraffic(!trafficOn);store.data.traffic=trafficOn;store.save()});
+setTraffic(trafficOn);
+
 let routeSeq=0;
 async function route(){
   if(!state.from||!state.to){clearRoute();return}
   const my=++routeSeq;
   setMsg('Route wird berechnet…',false,true);
   try{
-    const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${state.from.lon},${state.from.lat};${state.to.lon},${state.to.lat}?overview=full&geometries=geojson`);
-    const j=await r.json();
+    const rt=await getRoute(state.from,state.to,false);
     if(my!==routeSeq)return;
-    if(j.code!=='Ok'||!j.routes||!j.routes.length)throw new Error('route');
-    const rt=j.routes[0];
     const coords=rt.geometry.coordinates.map(c=>[c[1],c[0]]);
     if(routeLine){map.removeLayer(routeLine);map.removeLayer(routeCasing)}
     routeCasing=L.polyline(coords,{color:'#fff',weight:10,opacity:.9}).addTo(map);
     routeLine=L.polyline(coords,{color:'#0a84ff',weight:6,opacity:1}).addTo(map);
-    lastRoute={km:rt.distance/1000,min:rt.duration/60*1.35};
+    lastRoute={km:rt.distance/1000,min:rt.duration/60,traffic:rt.traffic,delay:rt.delay};
     showPrice();setMsg('');
     const wide=innerWidth>=600;
     map.fitBounds(routeLine.getBounds(),wide?{paddingTopLeft:[460,90],paddingBottomRight:[40,40]}:{paddingTopLeft:[40,90],paddingBottomRight:[40,$('sheet').offsetHeight+30]});
@@ -509,6 +591,9 @@ function showPrice(){
   $('pbig').textContent=fmt(p.total);
   $('pkm').textContent=kmTxt(km);
   $('pmin').textContent='ca. '+Math.max(1,Math.round(min))+' min';
+  const lv=$('live'),dm=Math.round((lastRoute.delay||0)/60);
+  lv.className='live'+(lastRoute.traffic?' show':'')+(dm>=8?' jam':dm>=2?' slow':'');
+  $('liveTxt').textContent=dm>=1?'Live-Verkehr: +'+dm+' min Verzögerung':'Live-Verkehr: freie Fahrt';
   $('pband').textContent=fmt(p.total*0.8)+' – '+fmt(p.total*1.2);
   $('rows').innerHTML=p.rows.map(r=>`<div><span>${esc(r[0])}</span><span>${fmt(r[1])}</span></div>`).join('')+`<div class="tot"><span>Gesamt (auf 20 Cent)</span><span>${fmt(p.total)}</span></div>`;
   const res=$('result');
@@ -767,7 +852,7 @@ function buildRoute(rt){
   NAV.cum=[0];
   for(let i=1;i<NAV.pts.length;i++)NAV.cum[i]=NAV.cum[i-1]+Math.hypot(NAV.pts[i][0]-NAV.pts[i-1][0],NAV.pts[i][1]-NAV.pts[i-1][1]);
   NAV.total=Math.max(1,NAV.cum[NAV.cum.length-1]);
-  NAV.dur=rt.duration*1.35;
+  NAV.dur=rt.duration;
   NAV.steps=(rt.legs&&rt.legs[0]&&rt.legs[0].steps)||[];
   NAV.stepAt=[];let from=0;
   NAV.steps.forEach(st=>{const q=st.maneuver.location,pr=project(toXY(q[1],q[0]),from,NAV.pts.length-1);NAV.stepAt.push(pr.along);from=pr.idx});
@@ -782,11 +867,9 @@ function buildRoute(rt){
 async function fetchNavRoute(lat,lon){
   NAV.busy=true;
   try{
-    const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${lon},${lat};${NAV.dest.lon},${NAV.dest.lat}?overview=full&geometries=geojson&steps=true`);
-    const j=await r.json();
+    const rt=await getRoute({lat,lon},NAV.dest,true);
     if(!NAV.on)return;
-    if(j.code!=='Ok'||!j.routes||!j.routes.length)throw new Error('route');
-    buildRoute(j.routes[0]);
+    buildRoute(rt);
     NAV.lastReroute=Date.now();
     if(NAV.firstDone){say('Neue Route berechnet')}
     else{
