@@ -581,12 +581,16 @@ function inRing(lon,lat,ring){
 }
 const inWien=(lon,lat)=>WIEN.some(r=>inRing(lon,lat,r));
 function distM(a,b){const k=Math.cos(a.lat*Math.PI/180);return Math.hypot((a.lon-b.lon)*111320*k,(a.lat-b.lat)*110540)}
+// Doppelt zählt nur, was nach dem Verlassen von Wien gefahren wird (aus Wien hinaus).
+// Kommt man von außerhalb nach Wien herein, gilt bis zur Stadtgrenze der normale Tarif.
 function splitKm(coords){
-  let kin=0,kout=0;
+  let kin=0,kout=0,wasIn=false;
   for(let i=1;i<coords.length;i++){
     const a=coords[i-1],b=coords[i];
     const d=distM({lat:a[1],lon:a[0]},{lat:b[1],lon:b[0]})/1000;
-    if(inWien((a[0]+b[0])/2,(a[1]+b[1])/2))kin+=d;else kout+=d;
+    const inside=inWien((a[0]+b[0])/2,(a[1]+b[1])/2);
+    if(inside)wasIn=true;
+    if(inside||!wasIn)kin+=d;else kout+=d;
   }
   return {kin,kout};
 }
@@ -1631,7 +1635,7 @@ function mOnPos(pos){
   const acc=c.accuracy||50;
   if(acc>60)return;
   mTickTime();
-  if(!M.last){M.last={...here,t:now};M.out=!inWien(here.lon,here.lat);mSave(true);mRender();return}
+  if(!M.last){M.last={...here,t:now};const ins=inWien(here.lon,here.lat);if(ins)M.seenIn=true;M.out=!ins&&!!M.seenIn;mSave(true);mRender();return}
   const d=distM(M.last,here),dt=Math.max(0.5,(now-M.last.t)/1000);
   const sp=typeof c.speed==='number'&&c.speed>=0?c.speed:d/dt;
   // Stillstand / GPS-Zittern nicht als Strecke zählen
@@ -1639,8 +1643,11 @@ function mOnPos(pos){
   // Unmögliche Sprünge verwerfen (über 200 km/h)
   if(d/dt>55){M.last={...here,t:now};mRender();return}
   const mid={lat:(M.last.lat+here.lat)/2,lon:(M.last.lon+here.lon)/2};
-  mAddDist(d/1000,!inWien(mid.lon,mid.lat));
-  M.out=!inWien(here.lon,here.lat);
+  const midIn=inWien(mid.lon,mid.lat);if(midIn)M.seenIn=true;
+  // doppelt nur aus Wien hinaus (nachdem man in Wien war)
+  mAddDist(d/1000,!midIn&&!!M.seenIn);
+  const hereIn=inWien(here.lon,here.lat);if(hereIn)M.seenIn=true;
+  M.out=!hereIn&&!!M.seenIn;
   M.last={...here,t:now};
   mSave();mRender();
 }
