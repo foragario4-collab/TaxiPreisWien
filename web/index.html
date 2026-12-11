@@ -35,7 +35,7 @@ input{-webkit-user-select:text;user-select:text}
 button{font-family:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #map{position:fixed;inset:0;z-index:0;background:var(--bg)}
-.leaflet-control-attribution{font-size:10px;margin-bottom:2px!important}
+.leaflet-control-attribution,.maplibregl-ctrl-attrib,.maplibregl-ctrl-logo{display:none!important}
 .leaflet-bottom{bottom:var(--sheet-h,300px)}
 
 /* Kopfzeile */
@@ -313,6 +313,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
     <input id="setKey" placeholder="Schlüssel hier einfügen" autocomplete="off" autocapitalize="off" spellcheck="false">
     <p class="hint" id="setHint">Wird nur auf diesem Gerät gespeichert.</p>
     <div class="actions one"><button class="btn" id="setUpd">Nach Updates suchen</button></div>
+    <p class="hint" style="margin-top:12px;font-size:12px">Kartendaten © OpenStreetMap-Mitwirkende · Karte © OpenFreeMap, OpenMapTiles · Suche: Photon (komoot) · Routen: OSRM · Verkehr © TomTom</p>
     <div class="actions">
       <button class="btn" id="setCancel">Schließen</button>
       <button class="btn primary" id="setOk">Speichern</button>
@@ -480,7 +481,7 @@ function applyTheme(first){
 }
 applyTheme(true);
 if(mq){const onMq=()=>{if((store.data.theme||'auto')==='auto')applyTheme(false)};if(mq.addEventListener)mq.addEventListener('change',onMq);else if(mq.addListener)mq.addListener(onMq)}
-const map=L.map('map',{zoomControl:false,attributionControl:true}).setView(VIENNA,13);
+const map=L.map('map',{zoomControl:false,attributionControl:false}).setView(VIENNA,13);
 map.createPane('traffic');map.getPane('traffic').style.zIndex=350;map.getPane('traffic').style.pointerEvents='none';
 // Karte: moderne Vektor-Karte (OpenFreeMap), Ersatz: TomTom/OpenStreetMap-Kacheln
 const GL_STYLE={light:'https://tiles.openfreemap.org/styles/positron',dark:'https://tiles.openfreemap.org/styles/dark'};
@@ -546,6 +547,21 @@ function placeMarkers(){
   if(state.from)fromMarker=L.marker([state.from.lat,state.from.lon],{icon:meIcon}).addTo(map);
   if(state.to)toMarker=L.marker([state.to.lat,state.to.lon],{icon:goalIcon}).addTo(map);
 }
+// Punkt in die Mitte des freien Kartenbereichs setzen (nicht hinter Kopfzeile oder Preiskarte)
+function centerVisible(lat,lon,zoom){
+  const z=zoom||map.getZoom();
+  const W=innerWidth,H=innerHeight;
+  const sh=$('sheet').getBoundingClientRect(),tp=document.querySelector('.top').getBoundingClientRect();
+  let cx=W/2,cy=H/2;
+  if(W>=600&&sh.right<W*0.6){
+    cx=(sh.right+W)/2;cy=(tp.bottom+H)/2;
+  }else{
+    const top=Math.max(0,tp.bottom),bottom=Math.max(top+80,Math.min(H,sh.top));
+    cy=(top+bottom)/2;
+  }
+  const p=map.project([lat,lon],z).add([W/2-cx,H/2-cy]);
+  map.setView(map.unproject(p,z),z,{animate:true});
+}
 function clearRoute(){
   if(routeLine){map.removeLayer(routeLine);map.removeLayer(routeCasing);routeLine=routeCasing=null}
   lastRoute=null;$('result').classList.remove('show');updateLists();
@@ -560,7 +576,8 @@ function shortName(r){
 }
 
 /* ---------- Standort ---------- */
-function locate(){
+let skipFit=false;
+function locate(force){
   if(!navigator.geolocation){setMsg('Standort wird nicht unterstützt – bitte Abholort eintippen.',true);return}
   setMsg('Standort wird gesucht…',false,true);
   navigator.geolocation.getCurrentPosition(async p=>{
@@ -568,7 +585,7 @@ function locate(){
     state.from={lat,lon,label:'Mein Standort',gps:true};
     $('from').value='Mein Standort';
     placeMarkers();
-    if(!state.to){map.setView([lat,lon],16);setMsg('Wohin soll es gehen?')}
+    if(!state.to||force){centerVisible(lat,lon,16);if(!state.to)setMsg('Wohin soll es gehen?');else skipFit=true}
     route();
     try{const r=await reverse(lat,lon);if(r&&state.from&&state.from.gps){state.from.label=r.title;$('from').value=r.title}}catch(e){}
   },err=>{
@@ -855,7 +872,7 @@ async function route(){
       toAirport:distM(state.to,AIRPORT)<2000,...splitKm(gc)};
     showPrice();setMsg('');
     const wide=innerWidth>=600;
-    map.fitBounds(routeLine.getBounds(),wide?{paddingTopLeft:[460,90],paddingBottomRight:[40,40]}:{paddingTopLeft:[40,90],paddingBottomRight:[40,$('sheet').offsetHeight+30]});
+    if(skipFit){skipFit=false}else map.fitBounds(routeLine.getBounds(),wide?{paddingTopLeft:[460,90],paddingBottomRight:[40,40]}:{paddingTopLeft:[40,90],paddingBottomRight:[40,$('sheet').offsetHeight+30]});
     addHistory();
   }catch(e){
     if(my!==routeSeq)return;
@@ -964,7 +981,7 @@ $('dlgOk').addEventListener('click',()=>{
 });
 $('dlgName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('dlgOk').click()}});
 $('saveBtn').addEventListener('click',openDlg);
-$('newBtn').addEventListener('click',()=>{state.to=null;$('to').value='';placeMarkers();clearRoute();if(state.from)map.setView([state.from.lat,state.from.lon],15);$('to').focus()});
+$('newBtn').addEventListener('click',()=>{state.to=null;$('to').value='';placeMarkers();clearRoute();if(state.from)centerVisible(state.from.lat,state.from.lon,15);$('to').focus()});
 
 function updateLists(){
   const has=$('result').classList.contains('show');
@@ -990,8 +1007,8 @@ $('swap').addEventListener('click',()=>{
   placeMarkers();route();
 });
 $('locate').addEventListener('click',()=>{
-  if(state.from&&state.from.gps&&!state.to){map.setView([state.from.lat,state.from.lon],16)}
-  locate();
+  if(state.from&&state.from.gps){centerVisible(state.from.lat,state.from.lon,16)}
+  locate(true);
 });
 
 /* ---------- In-App-Update ---------- */
