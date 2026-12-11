@@ -198,6 +198,34 @@ body.meter:not(.nav) .mtr{display:flex}
 .mtr-opts{display:flex;gap:8px;margin:0 0 12px}
 .tog{flex:1;height:42px;border:0;border-radius:12px;background:var(--field);color:var(--sub);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap;padding:0 8px}
 .tog.on{background:var(--ink);color:var(--bg)}
+.pay-seg{display:flex;gap:8px;margin:12px 0 0}
+.pay-seg button{flex:1;height:52px;border:2px solid var(--line);border-radius:14px;background:var(--solid);color:var(--ink);font-weight:700;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.pay-seg button svg{width:20px;height:20px}
+.pay-seg button.on{border-color:var(--blue);background:var(--blue);color:#fff}
+.pay-seg.need button{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.dlg .box.tall{max-height:calc(100vh - 32px);display:flex;flex-direction:column}
+#profRange,#profName,.prof-sum,.prof-head{flex:none}
+.prof-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.prof-head h2{margin:0}
+.prof-x{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:var(--field);color:var(--ink);font-size:20px;cursor:pointer;padding:0;line-height:1}
+.prof-sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.prof-sum div{background:var(--field);border-radius:14px;padding:10px 12px}
+.prof-sum b{display:block;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.prof-sum span{font-size:12.5px;color:var(--sub);font-weight:600}
+.prof-list{list-style:none;margin:0;padding:0;overflow-y:auto;flex:1;min-height:80px;border-radius:14px;background:var(--field)}
+.prof-list li{padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.prof-list li:last-child{border-bottom:0}
+.prof-list .day{cursor:default;background:var(--line);font-size:12.5px;font-weight:700;color:var(--sub);padding:7px 14px;display:flex;justify-content:space-between}
+.prof-list .r1{display:flex;justify-content:space-between;gap:10px;font-weight:700;font-size:15px}
+.prof-list .r1 span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.prof-list .r2{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--sub);margin-top:2px}
+.prof-list .r2 span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{flex:none;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--line);color:var(--ink)}
+.badge.m-karte{background:#0a84ff22;color:var(--blue)}.badge.m-bar{background:#1fae5b22;color:#1fae5b}
+.prof-det{display:none;margin-top:8px;font-size:13px;color:var(--sub)}
+.prof-list li.open .prof-det{display:block}
+.prof-det div{display:flex;justify-content:space-between;padding:2px 0}
 .nav-price{flex:none;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 .nav-price:empty{display:none}
 .nav-top .nav-mute{flex:none;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;border:0;display:grid;place-items:center;padding:0;cursor:pointer}
@@ -253,6 +281,9 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
   <div class="tools">
     <button class="round glass" id="locate" aria-label="Mein Standort">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg>
+    </button>
+    <button class="round glass" id="profBtn" aria-label="Meine Fahrten" style="color:var(--ink)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
     </button>
   </div>
 </div>
@@ -377,10 +408,31 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
       <button class="tog" id="billPax">5+ Personen +2 €</button>
     </div>
     <div class="bill-rows" id="billRows"></div>
+    <div class="pay-seg" id="paySeg">
+      <button data-v="karte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg>Karte</button>
+      <button data-v="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>Bar</button>
+    </div>
     <div class="actions">
       <button class="btn" id="billCopy">Kopieren</button>
-      <button class="btn primary" id="billOk">Fertig</button>
+      <button class="btn primary" id="billOk">Speichern</button>
     </div>
+  </div>
+</div>
+
+<div class="dlg" id="prof">
+  <div class="box tall">
+    <div class="prof-head"><h2>Meine Fahrten</h2><button class="prof-x" id="profClose" aria-label="Schließen">×</button></div>
+    <input id="profName" placeholder="Name des Fahrers" maxlength="40" autocomplete="off">
+    <div class="seg" id="profRange" style="margin-top:10px">
+      <button data-v="day" class="on">Heute</button><button data-v="week">Woche</button><button data-v="month">Monat</button><button data-v="all">Alle</button>
+    </div>
+    <div class="prof-sum">
+      <div><b id="psTotal">€ 0,00</b><span id="psCount">0 Fahrten</span></div>
+      <div><b id="psKm">0 km</b><span>Strecke</span></div>
+      <div><b id="psCard">€ 0,00</b><span>Karte</span></div>
+      <div><b id="psCash">€ 0,00</b><span>Bar</span></div>
+    </div>
+    <ul class="prof-list" id="profList"></ul>
   </div>
 </div>
 
@@ -1516,16 +1568,21 @@ function fillBill(){
   $('billPax').classList.toggle('on',M.pax);
   $('billRows').innerHTML=b.rows.map(r=>`<div class="${r[2]?'det':r[0]==='Taxameter'?'sum':''}"><span>${esc(r[0])}</span><span>${fmt(r[1])}</span></div>`).join('')+`<div class="tot"><span>Gesamt</span><span>${fmt(b.total)}</span></div>`;
 }
-function saveTrip(f,b,price){
+// Fahrt im Fahrerprofil (alle Fahrten) und in „Letzte Fahrten“ speichern
+function saveTrip(f,b,price,method){
   const p1=f.from||b.endPos,p2=b.endPos||f.from;
-  if(!p1||!p2)return;
-  const put=toLabel=>{
-    store.data.history.unshift({meter:true,from:{lat:p1.lat,lon:p1.lon,label:f.fromLabel||'Start',sub:'',gps:false},
-      to:{lat:p2.lat,lon:p2.lon,label:toLabel||'Fahrtende',sub:'',gps:false},km:+f.km.toFixed(2),price,t:Date.now()});
-    store.data.history=store.data.history.slice(0,10);store.save();renderRecent();
-  };
-  if(b.atAirport)put(AIRPORT.title);
-  else reverse(p2.lat,p2.lon).then(r=>put(r&&r.title)).catch(()=>put(''));
+  if(!Array.isArray(store.data.trips))store.data.trips=[];
+  const trip={id:Date.now(),start:f.start,end:f.end||Date.now(),km:+f.km.toFixed(2),min:Math.max(1,Math.round(f.sec/60)),
+    price,method:method||'vereinbart',agreed:f.agreed||null,night:!!f.night,
+    from:f.fromLabel||'Start',to:b.atAirport?AIRPORT.title:'Fahrtende',rows:b.rows.map(r=>[r[0],Math.round(r[1]*100)/100,r[2]||0])};
+  store.data.trips.unshift(trip);
+  store.data.trips=store.data.trips.slice(0,3000);
+  if(p1&&p2){
+    const h={meter:true,from:{lat:p1.lat,lon:p1.lon,label:trip.from,sub:'',gps:false},to:{lat:p2.lat,lon:p2.lon,label:trip.to,sub:'',gps:false},km:trip.km,price,t:Date.now()};
+    store.data.history.unshift(h);store.data.history=store.data.history.slice(0,10);
+    store.save();renderRecent();
+    if(!b.atAirport)reverse(p2.lat,p2.lon).then(r=>{if(r&&r.title){trip.to=r.title;h.to.label=r.title;store.save();renderRecent();if($('prof').classList.contains('open'))renderProf()}}).catch(()=>{});
+  }else store.save();
 }
 function resetAfterTrip(){
   state.to=null;$('to').value='';
@@ -1542,23 +1599,80 @@ function endTrip(){
   M.done=true;M.end=Date.now();mClear();
   if(M.agreed&&live<=M.agreed+0.001){
     const b=meterBill();
-    saveTrip(M,b,M.agreed);
+    saveTrip(M,b,M.agreed,'vereinbart');
     const a=M.agreed;M=null;
     resetAfterTrip();
     setMsg('Fahrt beendet · vereinbarter Preis '+fmt(a));
     return;
   }
+  payMethod=null;markPay();
   fillBill();
   $('bill').classList.add('open');
 }
+let payMethod=null;
+function markPay(){[...$('paySeg').children].forEach(b=>b.classList.toggle('on',b.dataset.v===payMethod))}
+$('paySeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;payMethod=b.dataset.v;markPay()});
 $('mtrEnd').addEventListener('click',endTrip);
 $('billOrdered').addEventListener('click',()=>{if(!M)return;M.ordered=!M.ordered;fillBill()});
 $('billPax').addEventListener('click',()=>{if(!M)return;M.pax=!M.pax;fillBill()});
 $('billOk').addEventListener('click',()=>{
+  if(!payMethod){const sg=$('paySeg');sg.classList.remove('need');void sg.offsetWidth;sg.classList.add('need');return}
   $('bill').classList.remove('open');
-  if(M&&lastBill)saveTrip(M,lastBill,lastBill.total);
+  if(M&&lastBill)saveTrip(M,lastBill,lastBill.total,payMethod);
+  const pm=payMethod,tot=lastBill?lastBill.total:0;
   M=null;resetAfterTrip();
+  setMsg('Gespeichert · '+fmt(tot)+' · '+(pm==='karte'?'Karte':'Bar'));
 });
+
+/* ---------- Fahrerprofil: Meine Fahrten ---------- */
+let profRange='day';
+const METHOD={karte:'Karte',bar:'Bar',vereinbart:'Vereinbart'};
+function rangeStart(r){
+  const d=new Date();d.setHours(0,0,0,0);
+  if(r==='week'){const wd=(d.getDay()+6)%7;d.setDate(d.getDate()-wd)}
+  else if(r==='month')d.setDate(1);
+  else if(r==='all')return 0;
+  return d.getTime();
+}
+function renderProf(){
+  const all=Array.isArray(store.data.trips)?store.data.trips:[];
+  const from=rangeStart(profRange);
+  const list=all.filter(t=>t.end>=from);
+  const sum=k=>list.filter(t=>!k||t.method===k).reduce((a,t)=>a+(+t.price||0),0);
+  $('psTotal').textContent=fmt(sum());
+  $('psCount').textContent=list.length+(list.length===1?' Fahrt':' Fahrten');
+  $('psKm').textContent=kmTxt(list.reduce((a,t)=>a+(+t.km||0),0));
+  $('psCard').textContent=fmt(sum('karte'));
+  $('psCash').textContent=fmt(sum('bar'));
+  if(!list.length){$('profList').innerHTML='<li class="empty-note" style="cursor:default">Noch keine Fahrten in diesem Zeitraum.</li>';return}
+  let html='',day='';
+  const hm=ts=>new Date(ts).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'});
+  list.forEach((t,i)=>{
+    const dl=new Date(t.end).toLocaleDateString('de-AT',{weekday:'short',day:'numeric',month:'short'});
+    if(dl!==day){
+      day=dl;
+      const dayStart=new Date(t.end);dayStart.setHours(0,0,0,0);
+      const dsum=list.filter(x=>{const d=new Date(x.end);d.setHours(0,0,0,0);return d.getTime()===dayStart.getTime()}).reduce((a,x)=>a+(+x.price||0),0);
+      html+=`<li class="day"><span>${esc(dl)}</span><span>${fmt(dsum)}</span></li>`;
+    }
+    const det=(t.rows||[]).map(r=>`<div style="${r[2]?'padding-left:10px':''}"><span>${esc(r[0])}</span><span>${fmt(r[1])}</span></div>`).join('');
+    html+=`<li data-i="${i}"><div class="r1"><span>${hm(t.start)}–${hm(t.end)}</span><span>${fmt(t.price)}</span></div>
+      <div class="r2"><span>${esc(t.from)} → ${esc(t.to)}</span><span class="badge m-${esc(t.method)}">${esc(METHOD[t.method]||t.method)}</span></div>
+      <div class="r2"><span>${kmTxt(t.km)} · ${t.min} min${t.night?' · Nacht':''}${t.agreed?' · vereinbart '+fmt(t.agreed):''}</span></div>
+      <div class="prof-det">${det}</div></li>`;
+  });
+  $('profList').innerHTML=html;
+}
+$('profBtn').addEventListener('click',()=>{
+  $('profName').value=store.data.driver||'';
+  [...$('profRange').children].forEach(b=>b.classList.toggle('on',b.dataset.v===profRange));
+  renderProf();$('prof').classList.add('open');
+});
+$('profClose').addEventListener('click',()=>$('prof').classList.remove('open'));
+$('prof').addEventListener('click',e=>{if(e.target===$('prof'))$('prof').classList.remove('open')});
+$('profRange').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;profRange=b.dataset.v;[...$('profRange').children].forEach(x=>x.classList.toggle('on',x===b));renderProf()});
+$('profList').addEventListener('click',e=>{const li=e.target.closest('li[data-i]');if(li)li.classList.toggle('open')});
+$('profName').addEventListener('change',()=>{store.data.driver=$('profName').value.trim();store.save()});
 $('billCopy').addEventListener('click',async()=>{
   if(!lastBill)return;
   const txt='Taxi Wien – Fahrt\n'+lastBill.meta+'\n\n'+lastBill.rows.map(r=>(r[2]?'  ':'')+r[0]+': '+fmt(r[1])).join('\n')+'\n\nGesamt: '+fmt(lastBill.total);
