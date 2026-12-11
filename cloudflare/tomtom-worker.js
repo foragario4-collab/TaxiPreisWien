@@ -34,12 +34,12 @@ export default {
     if (r) {
       target = `https://api.tomtom.com/routing/1/calculateRoute/${r[1]},${r[2]}:${r[3]},${r[4]}/json` +
         `?traffic=true&travelMode=car&routeType=fastest&instructionsType=coded&language=de-DE` +
-        `&routeRepresentation=polyline&computeTravelTimeFor=all&key=${key}`;
+        `&routeRepresentation=polyline&computeTravelTimeFor=all&sectionType=traffic&key=${key}`;
     }
     const t = url.pathname.match(/^\/traffic\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})\.png$/);
     if (t) {
       isTile = true;
-      target = `https://api.tomtom.com/traffic/map/4/tile/flow/relative0/${t[1]}/${t[2]}/${t[3]}.png?tileSize=256&key=${key}`;
+      target = `https://api.tomtom.com/traffic/map/4/tile/flow/relative-delay/${t[1]}/${t[2]}/${t[3]}.png?tileSize=256&key=${key}`;
     }
     if (!target) return new Response('Nicht gefunden', { status: 404, headers: cors });
 

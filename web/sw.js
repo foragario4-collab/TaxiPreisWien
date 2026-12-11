@@ -1,5 +1,5 @@
 // Offline-Cache für die App-Hülle. Karte, Suche und Route brauchen Internet.
-const CACHE = 'taxipreis-v6';
+const CACHE = 'taxipreis-v7';
 const SHELL = [
   './',
   './index.html',
@@ -7,12 +7,16 @@ const SHELL = [
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './config.js',
   './vendor/leaflet.css',
-  './vendor/leaflet.js'
+  './vendor/leaflet.js',
+  './vendor/maplibre-gl.css',
+  './vendor/maplibre-gl.js',
+  './vendor/leaflet-maplibre-gl.js'
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -28,7 +32,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // Live-Daten nie aus dem Cache
-  if (/nominatim|osrm|tile\.openstreetmap|tomtom/.test(url.hostname)) return;
+  if (/nominatim|osrm|photon|openfreemap|tile\.openstreetmap|tomtom/.test(url.hostname)) return;
 
   // Seite und Einstellungen: zuerst Netz (für Updates), sonst Cache
   if (req.mode === 'navigate' || url.pathname.endsWith('/config.js')) {

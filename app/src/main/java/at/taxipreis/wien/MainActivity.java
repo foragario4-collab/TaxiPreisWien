@@ -7,12 +7,15 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
+import android.view.View;
+import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
@@ -57,7 +60,8 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#FFC400"));
+        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        webView.setBackgroundColor(night ? Color.BLACK : Color.parseColor("#F2F2F5"));
         setContentView(webView);
 
         final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
@@ -162,6 +166,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void stopSpeak() {
             if (tts != null) tts.stop();
+        }
+
+        @JavascriptInterface
+        public void setDarkBars(final boolean dark) {
+            runOnUiThread(() -> {
+                int bg = dark ? Color.BLACK : Color.parseColor("#F2F2F5");
+                Window w = getWindow();
+                w.setStatusBarColor(bg);
+                w.setNavigationBarColor(bg);
+                View v = w.getDecorView();
+                int f = v.getSystemUiVisibility();
+                int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                v.setSystemUiVisibility(dark ? (f & ~light) : (f | light));
+                if (webView != null) webView.setBackgroundColor(bg);
+            });
         }
 
         @JavascriptInterface
