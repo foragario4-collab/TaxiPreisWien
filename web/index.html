@@ -131,7 +131,6 @@ button{font-family:inherit}
 .price::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%);animation:shine 3.6s ease-in-out 1s infinite}
 @keyframes shine{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
 .price{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.pd-in{font-size:34px!important;font-weight:800!important;height:64px!important;text-align:center}
 .price:active{transform:scale(.97);box-shadow:0 3px 10px rgba(255,196,0,.3),inset 0 1px 0 rgba(255,255,255,.45)}
 .go-row{display:none!important}
 .price .lbl{font-size:13px;font-weight:600;opacity:.75}
@@ -432,18 +431,6 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
     <ul class="recent" id="recent"></ul>
   </div>
 </section>
-
-<div class="dlg" id="pdlg">
-  <div class="box">
-    <h2>Pauschalpreis</h2>
-    <p id="pdSub">Fahrt aus Wien hinaus</p>
-    <input id="pdIn" class="pd-in" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0">
-    <div class="actions">
-      <button class="btn" id="pdReset">Taxameter-Preis</button>
-      <button class="btn primary" id="pdOk">Übernehmen</button>
-    </div>
-  </div>
-</div>
 
 <div class="dlg" id="dlg">
   <div class="box">
@@ -1237,7 +1224,7 @@ function showPrice(){
   lv.className='live'+(lastRoute.traffic?' show':'')+(dm>=8?' jam':dm>=2?' slow':'');
   $('liveTxt').textContent=dm>=1?'Live-Verkehr: +'+dm+' min Verzögerung':'Live-Verkehr: freie Fahrt';
   $('pband').textContent=fmt(p.total*0.8)+' – '+fmt(p.total*1.2);
-  $('rows').innerHTML=p.rows.map(r=>`<div><span>${esc(r[0])}</span><span>${fmt(r[1])}</span></div>`).join('')+`<div class="tot"><span>Taxameter</span><span>${fmt(p.total)}</span></div>`+(lastRoute.pauschal?`<div class="tot"><span>Pauschalpreis (vereinbart)</span><span>${fmt(lastRoute.pauschal)}</span></div>`:'');
+  $('rows').innerHTML=p.rows.map(r=>`<div><span>${esc(r[0])}</span><span>${fmt(r[1])}</span></div>`).join('')+`<div class="tot"><span>${lastRoute.pauschal?'Richtpreis':'Gesamt'}</span><span>${fmt(p.total)}</span></div>`+(lastRoute.pauschal?`<div class="tot"><span>Pauschalpreis (vereinbart)</span><span>${fmt(lastRoute.pauschal)}</span></div><button class="link" id="pReset" style="margin-top:10px">Zurück zum Taxameter-Preis</button>`:'');
   const res=$('result');
   if(!res.classList.contains('show')){res.classList.add('show')}
   updateLists();
@@ -1963,30 +1950,32 @@ $('billCopy').addEventListener('click',async()=>{
 // Mit Ziel: Fahrt starten = Navigation + Taxameter
 $('meterBtn').addEventListener('click',()=>startNav());
 // Tipp auf den Fahrpreis startet die Fahrt (Navigation + Taxameter)
-// Lange drücken auf den Preis: Pauschalpreis für Fahrten aus Wien hinaus
-let lpT=null,lpDone=false,lpXY=null;
-function openPausch(){
+// Gedrückt halten auf den Preis: Pauschalpreis zählt schnell hoch, Loslassen stoppt
+// (nur Fahrten aus Wien hinaus und Flughafen – dort ist der Preis frei vereinbar)
+let lpT=null,lpDone=false,lpXY=null,ramp=null;
+function rampStart(){
   if(!lastRoute)return;
-  if(!lastRoute.outside&&!lastRoute.toAirport){setMsg('Pauschalpreis nur bei Fahrten aus Wien hinaus.');setTimeout(()=>{if($('msg').textContent.startsWith('Pauschal'))setMsg('')},2500);return}
+  if(!lastRoute.outside&&!lastRoute.toAirport){lpDone=true;setMsg('Pauschalpreis nur bei Fahrten aus Wien hinaus.');setTimeout(()=>{if($('msg').textContent.startsWith('Pauschal'))setMsg('')},2500);return}
+  lpDone=true;
   try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
-  $('pdSub').textContent=lastRoute.toAirport?'Flughafenfahrt':'Fahrt aus Wien hinaus';
-  $('pdIn').value=lastRoute.pauschal?String(lastRoute.pauschal).replace('.',','):'';
-  $('pdIn').placeholder=fmt(calcPrice(lastRoute).total).replace('€','').trim();
-  $('pdlg').classList.add('open');setTimeout(()=>$('pdIn').focus(),60);
+  let v=Math.ceil(lastRoute.price||0);
+  const t0=Date.now();
+  const step=()=>{
+    const el=Date.now()-t0;
+    v+=el<1500?1:el<3500?2:5;
+    lastRoute.pauschal=v;showPrice();
+    ramp=setTimeout(step,el<1500?110:60);
+  };
+  step();
 }
-$('priceBtn').addEventListener('pointerdown',e=>{lpDone=false;lpXY=[e.clientX,e.clientY];clearTimeout(lpT);lpT=setTimeout(()=>{lpDone=true;openPausch()},550)});
-$('priceBtn').addEventListener('pointermove',e=>{if(lpXY&&Math.hypot(e.clientX-lpXY[0],e.clientY-lpXY[1])>12)clearTimeout(lpT)});
-['pointerup','pointercancel','pointerleave'].forEach(n=>$('priceBtn').addEventListener(n,()=>clearTimeout(lpT)));
+function rampStop(){clearTimeout(lpT);if(ramp){clearTimeout(ramp);ramp=null;try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}}
+$('priceBtn').addEventListener('pointerdown',e=>{lpDone=false;lpXY=[e.clientX,e.clientY];rampStop();lpT=setTimeout(rampStart,450)});
+$('priceBtn').addEventListener('pointermove',e=>{if(!ramp&&lpXY&&Math.hypot(e.clientX-lpXY[0],e.clientY-lpXY[1])>12)clearTimeout(lpT)});
+['pointerup','pointercancel','pointerleave'].forEach(n=>$('priceBtn').addEventListener(n,rampStop));
+$('priceBtn').addEventListener('touchmove',e=>{if(ramp)e.preventDefault()},{passive:false});
 $('priceBtn').addEventListener('contextmenu',e=>e.preventDefault());
-function closePausch(){$('pdlg').classList.remove('open');$('pdIn').blur()}
-$('pdlg').addEventListener('click',e=>{if(e.target===$('pdlg'))closePausch()});
-$('pdOk').addEventListener('click',()=>{
-  const v=parseFloat(($('pdIn').value||'').replace(/[^0-9,.]/g,'').replace(',','.'));
-  if(lastRoute){lastRoute.pauschal=(v>0&&v<100000)?Math.round(v*100)/100:null;showPrice()}
-  closePausch();
-});
-$('pdReset').addEventListener('click',()=>{if(lastRoute){lastRoute.pauschal=null;showPrice()}closePausch()});
-$('pdIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('pdOk').click()}});
+// in der Aufschlüsselung: zurück zum Taxameter-Preis
+$('rows').addEventListener('click',e=>{if(e.target.closest('#pReset')&&lastRoute){lastRoute.pauschal=null;showPrice()}});
 $('priceBtn').addEventListener('click',()=>{if(lpDone){lpDone=false;return}if(lastRoute)startNav()});
 $('priceBtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(lastRoute)startNav()}});
 $('meterFree').addEventListener('click',()=>meterStart({}));
@@ -2014,7 +2003,7 @@ document.querySelectorAll('[data-storno]').forEach(b=>b.addEventListener('click'
 /* Android-Zurück-Taste: erst Fenster/Vorschläge schließen, dann Ziel zurücksetzen, erst dann App verlassen */
 window.__back=function(){
   if($('order').classList.contains('show')){hideOrder();return true}
-  const closable=['help','set','prof','dlg','pdlg','upd'];
+  const closable=['help','set','prof','dlg','upd'];
   for(const id of closable){if($(id).classList.contains('open')){$(id).classList.remove('open');return true}}
   if($('bill').classList.contains('open')||$('endDlg').classList.contains('open'))return true;
   if($('sugg').children.length){$('sugg').innerHTML='';if(document.activeElement)document.activeElement.blur();return true}
