@@ -267,7 +267,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
       <summary>Preis-Aufschlüsselung</summary>
       <div class="rows" id="rows"></div>
     </details>
-    <p class="note">Schätzung nach dem Wiener Taxitarif (Tag 3,80 € + 0,95 €/km bis 5 km, danach 0,58 €/km; Nacht 23–6 Uhr, Sonn- und Feiertag +15 %). Der echte Taxameterpreis hängt vom Verkehr ab.</p>
+    <p class="note" id="note">Schätzung nach dem Wiener Taxitarif (Tag 3,80 € + 0,95 €/km bis 5 km, danach 0,58 €/km; Nacht 23–6 Uhr, Sonn- und Feiertag +15 %). Der echte Taxameterpreis hängt vom Verkehr ab.</p>
   </div>
 
   <div id="recentWrap">
@@ -309,6 +309,8 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
     <div class="seg" id="setTheme" style="margin-bottom:14px">
       <button data-v="auto">System</button><button data-v="light">Hell</button><button data-v="dark">Dunkel</button>
     </div>
+    <label class="lbl2" for="setOut">Preis pro km außerhalb Wien (inkl. Rückfahrt)</label>
+    <input id="setOut" inputmode="decimal" placeholder="1,16" autocomplete="off" style="margin-bottom:14px">
     <label class="lbl2" for="setKey">TomTom-Schlüssel für Live-Verkehr</label>
     <input id="setKey" placeholder="Schlüssel hier einfügen" autocomplete="off" autocapitalize="off" spellcheck="false">
     <p class="hint" id="setHint">Wird nur auf diesem Gerät gespeichert.</p>
@@ -379,7 +381,8 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
 const T={
   tag:  {grund:3.80,km1:0.95,km2:0.58,min:0.58},
   nacht:{grund:4.30,km1:0.95*1.15,km2:0.58*1.15,min:0.58*1.15},
-  zuschlagBestellung:2.00, zuschlagPax:2.00
+  zuschlagBestellung:2.00, zuschlagPax:2.00,
+  flughafenRueckfahrt:18.00, flughafenTicket:2.90, aussenKm:1.16
 };
 function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da)}
 function isHoliday(d){
@@ -395,18 +398,61 @@ const kmTxt=n=>n.toFixed(1).replace('.',',')+' km';
 
 const state={from:null,to:null,pax:store.data.pax===5?5:1,tarif:['auto','tag','nacht'].includes(store.data.tarif)?store.data.tarif:'auto',active:'to'};
 
-function calcPrice(km,mins){
+const NOTE_WIEN='Schätzung nach dem Wiener Taxitarif (Tag 3,80 € + 0,95 €/km bis 5 km, danach 0,58 €/km; Nacht 23–6 Uhr, Sonn- und Feiertag +15 %). Der echte Taxameterpreis hängt vom Verkehr ab.';
+/* Stadtgrenze Wien: genaue Grenze wird beim Build geladen, sonst grobe Ersatz-Grenze */
+const AIRPORT={lat:48.1103,lon:16.5697};
+let WIEN=[[[16.390,48.322],[16.450,48.310],[16.500,48.280],[16.550,48.250],[16.578,48.200],[16.550,48.150],[16.480,48.130],[16.420,48.122],[16.380,48.122],[16.330,48.118],[16.270,48.120],[16.195,48.140],[16.180,48.180],[16.190,48.220],[16.240,48.260],[16.300,48.280],[16.360,48.300],[16.390,48.322]]];
+function inRing(lon,lat,ring){
+  let c=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const xi=ring[i][0],yi=ring[i][1],xj=ring[j][0],yj=ring[j][1];
+    if(((yi>lat)!==(yj>lat))&&(lon<(xj-xi)*(lat-yi)/((yj-yi)||1e-12)+xi))c=!c;
+  }
+  return c;
+}
+const inWien=(lon,lat)=>WIEN.some(r=>inRing(lon,lat,r));
+function distM(a,b){const k=Math.cos(a.lat*Math.PI/180);return Math.hypot((a.lon-b.lon)*111320*k,(a.lat-b.lat)*110540)}
+function splitKm(coords){
+  let kin=0,kout=0;
+  for(let i=1;i<coords.length;i++){
+    const a=coords[i-1],b=coords[i];
+    const d=distM({lat:a[1],lon:a[0]},{lat:b[1],lon:b[0]})/1000;
+    if(inWien((a[0]+b[0])/2,(a[1]+b[1])/2))kin+=d;else kout+=d;
+  }
+  return {kin,kout};
+}
+fetch('vendor/wien.json').then(r=>r.ok?r.json():null).then(j=>{
+  const g=j&&(j.geojson||j.geometry||j);
+  if(!g||!g.coordinates)return;
+  const rings=g.type==='Polygon'?[g.coordinates[0]]:g.type==='MultiPolygon'?g.coordinates.map(p=>p[0]):null;
+  if(rings&&rings.length&&rings[0].length>10){WIEN=rings;if(lastRoute&&lastRoute.coords){Object.assign(lastRoute,splitKm(lastRoute.coords));showPrice()}}
+}).catch(()=>{});
+
+function calcPrice(r){
+  const km=r.km,mins=r.min;
   const mode=state.tarif==='auto'?(isNight(new Date())?'nacht':'tag'):state.tarif;
   const t=T[mode];
-  const k1=Math.min(km,5),k2=Math.max(km-5,0);
+  const toAirport=!!r.toAirport;
+  // Zum Flughafen: ganze Strecke nach Wiener Tarif + Rückfahrt + Ticket
+  // Sonst: Wiener Tarif nur innerhalb Wiens, außerhalb Preis pro km (inkl. Rückfahrt)
+  const kin=toAirport?km:Math.min(km,(r.kin!=null?r.kin:km));
+  const kout=toAirport?0:Math.max(0,km-kin);
+  const rate=+store.data.outRate>0?+store.data.outRate:T.aussenKm;
+  const k1=Math.min(kin,5),k2=Math.max(kin-5,0);
   const freeMin=km/30*60;
   const waitMin=Math.max(0,(mins-freeMin)*0.5);
-  const rows=[['Grundbetrag',t.grund],[`Strecke bis 5 km (${kmTxt(k1)})`,k1*t.km1]];
-  if(k2>0)rows.push([`Strecke ab 5 km (${kmTxt(k2)})`,k2*t.km2]);
+  const inLbl=kout>0.05?' in Wien':'';
+  const rows=[['Grundbetrag',t.grund],[`Strecke${inLbl} bis 5 km (${kmTxt(k1)})`,k1*t.km1]];
+  if(k2>0)rows.push([`Strecke${inLbl} ab 5 km (${kmTxt(k2)})`,k2*t.km2]);
+  if(kout>0.05)rows.push([`Außerhalb Wien (${kmTxt(kout)} × ${fmt(rate)})`,kout*rate]);
   if(waitMin>=0.5)rows.push([`Stand-/Ampelzeit ca. ${Math.round(waitMin)} min`,waitMin*t.min]);
   rows.push(['Bestellzuschlag (App/Funk)',T.zuschlagBestellung]);
   if(state.pax>4)rows.push(['Mehr als 4 Fahrgäste',T.zuschlagPax]);
-  return {mode,rows,total:round20(rows.reduce((s,r)=>s+r[1],0))};
+  if(toAirport){
+    rows.push(['Flughafen: Rückfahrt',T.flughafenRueckfahrt]);
+    rows.push(['Flughafen: Ticket',T.flughafenTicket]);
+  }
+  return {mode,rows,total:round20(rows.reduce((s,x)=>s+x[1],0)),outside:kout>0.05,toAirport};
 }
 
 /* ---------- Karte ---------- */
@@ -745,7 +791,9 @@ async function route(){
     const coords=rt.geometry.coordinates.map(c=>[c[1],c[0]]);
     if(routeLine){map.removeLayer(routeLine);map.removeLayer(routeCasing)}
     routeLine=routeCasing=drawRoute(coords,rt.jams,6);
-    lastRoute={km:rt.distance/1000,min:rt.duration/60,traffic:rt.traffic,delay:rt.delay};
+    const gc=rt.geometry.coordinates;
+    lastRoute={km:rt.distance/1000,min:rt.duration/60,traffic:rt.traffic,delay:rt.delay,coords:gc,
+      toAirport:distM(state.to,AIRPORT)<2000,...splitKm(gc)};
     showPrice();setMsg('');
     const wide=innerWidth>=600;
     map.fitBounds(routeLine.getBounds(),wide?{paddingTopLeft:[460,90],paddingBottomRight:[40,40]}:{paddingTopLeft:[40,90],paddingBottomRight:[40,$('sheet').offsetHeight+30]});
@@ -757,9 +805,14 @@ async function route(){
 }
 function showPrice(){
   if(!lastRoute)return;
-  const {km,min}=lastRoute,p=calcPrice(km,min);
+  const {km,min}=lastRoute,p=calcPrice(lastRoute);
   lastRoute.price=p.total;
-  $('plbl').textContent='Geschätzter Fahrpreis · '+(p.mode==='nacht'?'Nachttarif':'Tagtarif');
+  $('plbl').textContent=(p.toAirport?'Flughafen':p.outside?'Fahrt aus Wien':'Geschätzter Fahrpreis')+' · '+(p.mode==='nacht'?'Nachttarif':'Tagtarif');
+  $('note').textContent=p.toAirport
+    ?'Flughafen: Wiener Taxitarif für die ganze Strecke + 18 € Rückfahrt + 2,90 € Ticket.'
+    :p.outside
+      ?'In Wien gilt der Wiener Taxitarif. Außerhalb ist der Preis frei vereinbar – vor der Fahrt mit dem Fahrgast ausmachen. Gerechnet: '+fmt(+store.data.outRate>0?+store.data.outRate:T.aussenKm)+' pro km inkl. Rückfahrt (in den Einstellungen änderbar).'
+      :NOTE_WIEN;
   $('pbig').textContent=fmt(p.total);
   $('pkm').textContent=kmTxt(km);
   $('pmin').textContent='ca. '+Math.max(1,Math.round(min))+' min';
@@ -944,6 +997,7 @@ function setHint(t,cls){const h=$('setHint');h.textContent=t;h.className='hint'+
 $('brand').addEventListener('click',()=>{
   $('setVer').textContent=APP?'Version '+APP.versionName():'Web-App · aktualisiert sich automatisch';
   $('setKey').value=store.data.ttKey||'';
+  $('setOut').value=String(+store.data.outRate>0?+store.data.outRate:T.aussenKm).replace('.',',');
   markTheme();
   setHint(TT?'Live-Verkehr ist aktiv.':'Wird nur auf diesem Gerät gespeichert.',TT?'ok':'');
   $('set').classList.add('open');
@@ -955,7 +1009,11 @@ $('set').addEventListener('click',e=>{if(e.target===$('set'))$('set').classList.
 $('setUpd').addEventListener('click',()=>{$('set').classList.remove('open');checkUpdate(true)});
 $('setKey').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('setOk').click()}});
 $('setOk').addEventListener('click',async()=>{
+  const ov=parseFloat(String($('setOut').value).replace(',','.'));
+  store.data.outRate=(ov>0&&ov<20)?Math.round(ov*100)/100:T.aussenKm;store.save();
+  if(lastRoute)showPrice();
   const k=cleanKey($('setKey').value);
+  if(k===(store.data.ttKey||'')&&k){setHint('Gespeichert.','ok');setTimeout(()=>$('set').classList.remove('open'),700);return}
   store.data.ttKey=k;store.save();refreshTT();initBase();
   if(!k){setTraffic(false);setHint('Live-Verkehr ist aus.');if(state.to)route();return}
   setHint('Schlüssel wird geprüft…');

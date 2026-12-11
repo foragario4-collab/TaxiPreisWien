@@ -41,6 +41,11 @@ jobs:
           curl -fsSL --retry 3 https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js -o web/vendor/leaflet-maplibre-gl.js \
             || curl -fsSL --retry 3 https://unpkg.com/@maplibre/maplibre-gl-leaflet/leaflet-maplibre-gl.js -o web/vendor/leaflet-maplibre-gl.js \
             || echo "maplibre-leaflet fehlt"
+          # Genaue Stadtgrenze von Wien (für Fahrten aus Wien hinaus)
+          curl -fsSL --retry 3 -A "TaxiPreisWien-Build (github.com/foragario4-collab/TaxiPreisWien)" \
+            "https://nominatim.openstreetmap.org/lookup?osm_ids=R109166&polygon_geojson=1&polygon_threshold=0.0003&format=json" -o /tmp/wien.json \
+            && python3 -c "import json;d=json.load(open('/tmp/wien.json'));g=d[0]['geojson'];assert g['type'] in ('Polygon','MultiPolygon');json.dump(g,open('web/vendor/wien.json','w'),separators=(',',':'))" \
+            || echo "Stadtgrenze fehlt – App nimmt grobe Grenze"
           ls -la web/vendor
 
       - name: Pages vorbereiten
