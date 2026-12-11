@@ -202,6 +202,20 @@ body.meter:not(.nav) .mtr{display:flex}
 .mtr-main small i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--red);animation:pulse 1.4s infinite}
 @keyframes pulse{50%{opacity:.25}}
 .mtr-main b{display:block;font-size:30px;font-weight:800;line-height:1.1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mtr-line{display:flex;align-items:baseline;gap:6px;min-width:0}
+.mtr-add{color:var(--sub);font-weight:700;font-size:15px;white-space:nowrap}
+.mtr-add:empty{display:none}
+.mtr-tot{display:none;flex:none;text-align:right;padding-right:2px}
+.mtr-tot.show{display:block}
+.mtr-tot small{display:block;font-size:11.5px;color:var(--sub);font-weight:700}
+.mtr-tot b{display:block;font-size:19px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* Flughafen: Preis + grau Zuschlag + Gesamt oben, Knöpfe darunter */
+body.meter.air:not(.nav) .mtr{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"main main tot" "x btn btn";row-gap:10px;padding:12px 12px 10px 14px}
+body.air .mtr-main{grid-area:main}
+body.air .mtr-tot{grid-area:tot;align-self:end}
+body.air .mtr-x{grid-area:x}
+body.air #mtrEnd{grid-area:btn;width:100%}
+.nav-price small{display:block;font-size:12px;color:var(--sub);font-weight:700;text-align:right}
 .end-btn{flex:none;height:50px;padding:0 20px;border:0;border-radius:calc(var(--r) - 1px);font-size:16px;font-weight:800;cursor:pointer;background:var(--ink);color:var(--bg);white-space:nowrap}
 .end-btn.pay{background:var(--taxi);color:var(--taxi-ink)}
 .mtr-opts{display:flex;gap:8px;margin:0 0 12px}
@@ -237,6 +251,7 @@ body.meter:not(.nav) .mtr{display:flex}
 .storno.armed{background:var(--red);color:#fff;border-radius:12px}
 .nav-bot .mtr-x{margin-right:2px}
 #recentWrap{display:none!important}
+.result>.actions,.band,#note,#live{display:none!important}
 .del-btn{margin-top:10px;width:100%;height:42px;border:0;border-radius:12px;background:#ff3b3018;color:var(--red);font-weight:700;font-size:14px;cursor:pointer}
 .del-btn.armed{background:var(--red);color:#fff}
 .prof-det{display:none;margin-top:8px;font-size:13px;color:var(--sub)}
@@ -405,7 +420,8 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 
 <div class="mtr glass" id="meter">
   <button class="mtr-x" id="mtrCancel" aria-label="Fahrt abbrechen">×</button>
-  <div class="mtr-main"><small><i></i><span id="mtrTarif">Taxameter</span></small><b id="mtrPrice">€ 0,00</b></div>
+  <div class="mtr-main"><small><i></i><span id="mtrTarif">Taxameter</span></small><div class="mtr-line"><b id="mtrPrice">€ 0,00</b><span class="mtr-add" id="mtrAdd"></span></div></div>
+  <div class="mtr-tot" id="mtrTot"><small>Gesamt</small><b id="mtrTotV"></b></div>
   <button class="end-btn" id="mtrEnd">Beenden</button>
 </div>
 
@@ -602,12 +618,15 @@ function calcPrice(r){
     rows.push([`Taxameter in Wien (${kmTxt(kin)})`,inCost]);
     rows.push([`Ab Stadtgrenze (${kmTxt(kout)}) × 2`,outCost*2]);
   }
+  // Fixpreis: Taxameter-Schätzung + 20 %
+  const meterPart=rows.reduce((s,x)=>s+x[1],0);
   rows.push(['Bestellzuschlag (App/Funk)',T.zuschlagBestellung]);
   if(state.pax>4)rows.push(['Mehr als 4 Fahrgäste',T.zuschlagPax]);
   if(toAirport){
     rows.push(['Flughafen: Rückfahrt',T.flughafenRueckfahrt]);
     rows.push(['Flughafen: Ticket',T.flughafenTicket]);
   }
+  rows.push(['Fixpreis-Aufschlag (+20 %)',meterPart*0.2]);
   return {mode,rows,total:round20(rows.reduce((s,x)=>s+x[1],0)),outside,toAirport};
 }
 
@@ -776,7 +795,7 @@ function locate(force){
     state.from={lat,lon,label:'Mein Standort',gps:true};
     $('from').value='Mein Standort';
     placeMarkers();
-    if(!state.to||force){centerVisible(lat,lon,16);if(!state.to)setMsg('Wohin soll es gehen?');else skipFit=true}
+    if(!state.to||force){centerVisible(lat,lon,16);if(state.to)skipFit=true}
     route();
     try{const r=await reverse(lat,lon);if(r&&state.from&&state.from.gps){state.from.label=r.title;$('from').value=r.title}}catch(e){}
   },err=>{
@@ -1565,10 +1584,15 @@ function mCompare(){return mLive()+(M.destAirport?T.flughafenRueckfahrt+T.flugha
 function mRender(){
   if(!M)return;
   const live=mLive(),txt=fmt(live);
+  const air=M.destAirport,add=T.flughafenRueckfahrt+T.flughafenTicket;
+  document.body.classList.toggle('air',air);
   $('mtrPrice').textContent=txt;
-  if(document.body.classList.contains('nav'))$('navPrice').textContent=txt;
-  $('mtrTarif').textContent=(isNight(new Date())?'Nachttarif':'Tagtarif')+(M.out?' · außerhalb Wien ×2':'')+(M.agreed?' · vereinbart '+fmt(M.agreed):'');
-  const pay=!(M.agreed&&mCompare()<=M.agreed+0.001);
+  $('mtrAdd').textContent=air?'+ '+add.toFixed(2).replace('.',','):'';
+  $('mtrTot').classList.toggle('show',air);
+  $('mtrTotV').textContent=air?fmt(live+add):'';
+  if(document.body.classList.contains('nav'))$('navPrice').innerHTML=esc(txt)+(air?`<small>+${esc(add.toFixed(2).replace('.',','))} = ${esc(fmt(live+add))}</small>`:'');
+  $('mtrTarif').textContent=(isNight(new Date())?'Nachttarif':'Tagtarif')+(M.out?' · ×2':'')+(M.agreed?' · Fix '+fmt(M.agreed):'');
+  const pay=true;
   ['mtrEnd','navEnd'].forEach(id=>{$(id).textContent=pay?'Bezahlen':'Beenden';$(id).classList.toggle('pay',pay)});
 }
 function mOnPos(pos){
@@ -1632,7 +1656,13 @@ function meterBill(){
   if(M.ordered)rows.push(['Bestellzuschlag (App/Funk)',T.zuschlagBestellung,0]);
   if(M.pax)rows.push(['Mehr als 4 Fahrgäste',T.zuschlagPax,0]);
   if(atAirport){rows.push(['Flughafen: Rückfahrt',T.flughafenRueckfahrt,0]);rows.push(['Flughafen: Ticket',T.flughafenTicket,0])}
-  const total=Math.round(rows.filter(r=>!r[2]).reduce((a,r)=>a+r[1],0)*100)/100;
+  let total=Math.round(rows.filter(r=>!r[2]).reduce((a,r)=>a+r[1],0)*100)/100;
+  // Vereinbarter Fixpreis gilt – außer der Taxameter ist am Ende höher
+  if(M.agreed&&M.agreed>total+0.001){
+    rows.forEach(r=>{if(!r[2])r[2]=1});
+    rows.push(['Vereinbarter Fixpreis',M.agreed,0]);
+    total=M.agreed;
+  }
   const st=new Date(M.start),en=new Date(M.end||Date.now());
   const hm=d=>d.toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'});
   const meta=`${st.toLocaleDateString('de-AT',{day:'numeric',month:'short'})} · ${hm(st)}–${hm(en)} · ${kmTxt(M.km)} · ${Math.max(1,Math.round(M.sec/60))} min`+(M.night?' · inkl. Nachttarif':'')+(M.agreed?' · vereinbart '+fmt(M.agreed):'');
@@ -1676,12 +1706,6 @@ function endTrip(){
   if(NAV.on)stopNav(true);
   meterUI(false);
   M.done=true;M.end=Date.now();mClear();
-  if(M.agreed&&live<=M.agreed+0.001){
-    lastBill=meterBill();
-    $('endPrice').textContent=fmt(M.agreed);
-    $('endDlg').classList.add('open');
-    return;
-  }
   payMethod=null;markPay();
   fillBill();
   $('bill').classList.add('open');
@@ -1845,7 +1869,7 @@ function onIdlePos(p){
   state.from={lat:here.lat,lon:here.lon,label:state.from?state.from.label:'Mein Standort',gps:true};
   if(first||!$('from').value)$('from').value=state.from.label;
   if(fromMarker){fromMarker.setLatLng([here.lat,here.lon]);turnCar(fromMarker)}else placeMarkers();
-  if(first){if(!state.to)centerVisible(here.lat,here.lon,16);setMsg(state.to?'':'Wohin soll es gehen?')}
+  if(first){if(!state.to)centerVisible(here.lat,here.lon,16);setMsg('')}
   const now=Date.now();
   if((first||moved>60)&&now-lastRevAt>15000){
     lastRevAt=now;
