@@ -39,10 +39,11 @@ jobs:
           PW="$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d ' \n\r\t')"
           echo "::add-mask::$PW"
           echo "KS_PASS=$PW" >> "$GITHUB_ENV"
-          if keytool -list -keystore app/release.keystore -storetype pkcs12 -storepass "$PW" -alias taxipreis > /dev/null 2> keytool.log; then
+          echo "Schlüssel: $(stat -c %s app/release.keystore) Bytes (erwartet 2622) · Passwort: ${#PW} Zeichen (erwartet 24)"
+          if keytool -list -keystore app/release.keystore -storetype pkcs12 -storepass "$PW" -alias taxipreis > keytool.log 2>&1; then
             echo "Schlüssel ok"
           else
-            cat keytool.log
+            sed "s/$PW/***/g" keytool.log
             echo "::error::Schlüssel oder Passwort stimmt nicht. Beide Secrets nochmal genau aus der Datei kopieren."
             exit 1
           fi
