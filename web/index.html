@@ -130,6 +130,8 @@ button{font-family:inherit}
 /* Glanz, der über den Knopf läuft – zeigt: antippen */
 .price::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%);animation:shine 3.6s ease-in-out 1s infinite}
 @keyframes shine{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+.price{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.pd-in{font-size:34px!important;font-weight:800!important;height:64px!important;text-align:center}
 .price:active{transform:scale(.97);box-shadow:0 3px 10px rgba(255,196,0,.3),inset 0 1px 0 rgba(255,255,255,.45)}
 .go-row{display:none!important}
 .price .lbl{font-size:13px;font-weight:600;opacity:.75}
@@ -139,6 +141,7 @@ button{font-family:inherit}
 .price .meta{text-align:right;font-weight:700;font-size:19px;line-height:1.3;white-space:nowrap}
 .price .meta #pmin{font-size:22px;font-weight:800}
 .price .meta span{display:block}
+.result.pausch .band{display:none}
 .actions{display:flex;gap:8px;margin-top:10px}
 .btn{flex:1;height:48px;border:0;border-radius:calc(var(--r) - 2px);background:var(--field);color:var(--ink);font-weight:600;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;white-space:nowrap}
 .btn svg{width:18px;height:18px;flex:none}
@@ -429,6 +432,18 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
     <ul class="recent" id="recent"></ul>
   </div>
 </section>
+
+<div class="dlg" id="pdlg">
+  <div class="box">
+    <h2>Pauschalpreis</h2>
+    <p id="pdSub">Fahrt aus Wien hinaus</p>
+    <input id="pdIn" class="pd-in" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0">
+    <div class="actions">
+      <button class="btn" id="pdReset">Taxameter-Preis</button>
+      <button class="btn primary" id="pdOk">Übernehmen</button>
+    </div>
+  </div>
+</div>
 
 <div class="dlg" id="dlg">
   <div class="box">
@@ -1206,21 +1221,23 @@ async function route(){
 function showPrice(){
   if(!lastRoute)return;
   const {km,min}=lastRoute,p=calcPrice(lastRoute);
-  lastRoute.price=p.total;
+  lastRoute.price=lastRoute.pauschal||p.total;
+  lastRoute.outside=p.outside;
   $('plbl').textContent=(p.toAirport?'Flughafen':p.outside?'Über Stadtgrenze':'Geschätzter Fahrpreis')+' · '+(p.mode==='nacht'?'Nachttarif':'Tagtarif');
   $('note').textContent=p.toAirport
     ?'Flughafen: Wiener Taxitarif für die ganze Strecke + 18 € Rückfahrt + 2,90 € Ticket.'
     :p.outside
       ?'In Wien gilt der Wiener Taxitarif. Ab der Stadtgrenze wird der Taxameter-Betrag doppelt gerechnet. Außerhalb Wiens ist der Preis frei vereinbar – vor der Fahrt mit dem Fahrgast ausmachen.'
       :NOTE_WIEN;
-  $('pbig').textContent=fmt(p.total);
+  $('pbig').textContent=fmt(lastRoute.price);
+  $('result').classList.toggle('pausch',!!lastRoute.pauschal);
   $('pkm').textContent=kmTxt(km);
   $('pmin').textContent='ca. '+Math.max(1,Math.round(min))+' min';
   const lv=$('live'),dm=Math.round((lastRoute.delay||0)/60);
   lv.className='live'+(lastRoute.traffic?' show':'')+(dm>=8?' jam':dm>=2?' slow':'');
   $('liveTxt').textContent=dm>=1?'Live-Verkehr: +'+dm+' min Verzögerung':'Live-Verkehr: freie Fahrt';
   $('pband').textContent=fmt(p.total*0.8)+' – '+fmt(p.total*1.2);
-  $('rows').innerHTML=p.rows.map(r=>`<div><span>${esc(r[0])}</span><span>${fmt(r[1])}</span></div>`).join('')+`<div class="tot"><span>Gesamt</span><span>${fmt(p.total)}</span></div>`;
+  $('rows').innerHTML=p.rows.map(r=>`<div><span>${esc(r[0])}</span><span>${fmt(r[1])}</span></div>`).join('')+`<div class="tot"><span>Taxameter</span><span>${fmt(p.total)}</span></div>`+(lastRoute.pauschal?`<div class="tot"><span>Pauschalpreis (vereinbart)</span><span>${fmt(lastRoute.pauschal)}</span></div>`:'');
   const res=$('result');
   if(!res.classList.contains('show')){res.classList.add('show')}
   updateLists();
@@ -1633,7 +1650,7 @@ function startNav(opt){
   muteIcon();keepAwake(true);
   $('navPrice').textContent='';
   // Taxameter läuft bei der Fahrt mit – nicht bei der Anfahrt zum Abholort
-  if(!pickup)meterStart({agreed:lastRoute&&lastRoute.price,nav:true});
+  if(!pickup)meterStart({agreed:lastRoute&&lastRoute.price,pauschal:!!(lastRoute&&lastRoute.pauschal),nav:true});
   if(state.from&&state.from.gps){
     map.setView([state.from.lat,state.from.lon],17);
     // sofort mit dem letzten bekannten Standort loslegen, nicht erst auf das nächste GPS-Signal warten
@@ -1685,7 +1702,7 @@ function mNew(o){
   return {on:true,start:now,tTick:now,grund:T[isNight(new Date(now))?'nacht':'tag'].grund,
     km:0,km1:0,km2:0,c1:0,c2:0,sec:0,cTime:0,outKm:0,outSec:0,outExtra:0,night:isNight(new Date(now)),
     ordered:true,pax:state.pax>4,last:null,out:false,from:null,fromLabel:'',
-    agreed:(o&&o.agreed>0)?o.agreed:null,nav:!!(o&&o.nav),
+    agreed:(o&&o.agreed>0)?o.agreed:null,pauschal:!!(o&&o.pauschal&&o.agreed>0),nav:!!(o&&o.nav),
     destAirport:!!(state.to&&lastRoute&&lastRoute.toAirport),done:false};
 }
 function mSave(force){
@@ -1727,7 +1744,7 @@ function mRender(){
   $('mtrTot').classList.toggle('show',air);
   $('mtrTotV').textContent=air?fmt(live+add):'';
   if(document.body.classList.contains('nav'))$('navPrice').innerHTML=esc(txt)+(air?`<small>+${esc(add.toFixed(2).replace('.',','))} = ${esc(fmt(live+add))}</small>`:'');
-  $('mtrTarif').textContent=(isNight(new Date())?'Nachttarif':'Tagtarif')+(M.out?' · ×2':'')+(M.agreed?' · Fix '+fmt(M.agreed):'');
+  $('mtrTarif').textContent=(isNight(new Date())?'Nachttarif':'Tagtarif')+(M.out?' · ×2':'')+(M.agreed?(M.pauschal?' · Pauschal ':' · Fix ')+fmt(M.agreed):'');
   const pay=true;
   ['mtrEnd','navEnd'].forEach(id=>{$(id).textContent=pay?'Bezahlen':'Beenden';$(id).classList.toggle('pay',pay)});
 }
@@ -1794,14 +1811,19 @@ function meterBill(){
   if(atAirport){rows.push(['Flughafen: Rückfahrt',T.flughafenRueckfahrt,0]);rows.push(['Flughafen: Ticket',T.flughafenTicket,0])}
   let total=Math.round(rows.filter(r=>!r[2]).reduce((a,r)=>a+r[1],0)*100)/100;
   // Vereinbarter Fixpreis gilt – außer der Taxameter ist am Ende höher
-  if(M.agreed&&M.agreed>total+0.001){
+  if(M.pauschal&&M.agreed){
+    // Außerhalb Wiens frei vereinbart: es gilt genau der vereinbarte Pauschalpreis
+    rows.forEach(r=>{if(!r[2])r[2]=1});
+    rows.push(['Pauschalpreis (vereinbart)',M.agreed,0]);
+    total=M.agreed;
+  }else if(M.agreed&&M.agreed>total+0.001){
     rows.forEach(r=>{if(!r[2])r[2]=1});
     rows.push(['Vereinbarter Fixpreis',M.agreed,0]);
     total=M.agreed;
   }
   const st=new Date(M.start),en=new Date(M.end||Date.now());
   const hm=d=>d.toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'});
-  const meta=`${st.toLocaleDateString('de-AT',{day:'numeric',month:'short'})} · ${hm(st)}–${hm(en)} · ${kmTxt(M.km)} · ${Math.max(1,Math.round(M.sec/60))} min`+(M.night?' · inkl. Nachttarif':'')+(M.agreed?' · vereinbart '+fmt(M.agreed):'');
+  const meta=`${st.toLocaleDateString('de-AT',{day:'numeric',month:'short'})} · ${hm(st)}–${hm(en)} · ${kmTxt(M.km)} · ${Math.max(1,Math.round(M.sec/60))} min`+(M.night?' · inkl. Nachttarif':'')+(M.agreed?(M.pauschal?' · Pauschalpreis ':' · vereinbart ')+fmt(M.agreed):'');
   return {rows,total,meta,atAirport,endPos};
 }
 function fillBill(){
@@ -1941,7 +1963,30 @@ $('billCopy').addEventListener('click',async()=>{
 // Mit Ziel: Fahrt starten = Navigation + Taxameter
 $('meterBtn').addEventListener('click',()=>startNav());
 // Tipp auf den Fahrpreis startet die Fahrt (Navigation + Taxameter)
-$('priceBtn').addEventListener('click',()=>{if(lastRoute)startNav()});
+// Lange drücken auf den Preis: Pauschalpreis für Fahrten aus Wien hinaus
+let lpT=null,lpDone=false,lpXY=null;
+function openPausch(){
+  if(!lastRoute)return;
+  if(!lastRoute.outside){setMsg('Pauschalpreis nur bei Fahrten aus Wien hinaus.');setTimeout(()=>{if($('msg').textContent.startsWith('Pauschal'))setMsg('')},2500);return}
+  try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
+  $('pdIn').value=lastRoute.pauschal?String(lastRoute.pauschal).replace('.',','):'';
+  $('pdIn').placeholder=fmt(calcPrice(lastRoute).total).replace('€','').trim();
+  $('pdlg').classList.add('open');setTimeout(()=>$('pdIn').focus(),60);
+}
+$('priceBtn').addEventListener('pointerdown',e=>{lpDone=false;lpXY=[e.clientX,e.clientY];clearTimeout(lpT);lpT=setTimeout(()=>{lpDone=true;openPausch()},550)});
+$('priceBtn').addEventListener('pointermove',e=>{if(lpXY&&Math.hypot(e.clientX-lpXY[0],e.clientY-lpXY[1])>12)clearTimeout(lpT)});
+['pointerup','pointercancel','pointerleave'].forEach(n=>$('priceBtn').addEventListener(n,()=>clearTimeout(lpT)));
+$('priceBtn').addEventListener('contextmenu',e=>e.preventDefault());
+function closePausch(){$('pdlg').classList.remove('open');$('pdIn').blur()}
+$('pdlg').addEventListener('click',e=>{if(e.target===$('pdlg'))closePausch()});
+$('pdOk').addEventListener('click',()=>{
+  const v=parseFloat(($('pdIn').value||'').replace(/[^0-9,.]/g,'').replace(',','.'));
+  if(lastRoute){lastRoute.pauschal=(v>0&&v<100000)?Math.round(v*100)/100:null;showPrice()}
+  closePausch();
+});
+$('pdReset').addEventListener('click',()=>{if(lastRoute){lastRoute.pauschal=null;showPrice()}closePausch()});
+$('pdIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('pdOk').click()}});
+$('priceBtn').addEventListener('click',()=>{if(lpDone){lpDone=false;return}if(lastRoute)startNav()});
 $('priceBtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(lastRoute)startNav()}});
 $('meterFree').addEventListener('click',()=>meterStart({}));
 map.on('dragstart',()=>{if(document.body.classList.contains('meter'))mFollow=false});
@@ -1968,7 +2013,7 @@ document.querySelectorAll('[data-storno]').forEach(b=>b.addEventListener('click'
 /* Android-Zurück-Taste: erst Fenster/Vorschläge schließen, dann Ziel zurücksetzen, erst dann App verlassen */
 window.__back=function(){
   if($('order').classList.contains('show')){hideOrder();return true}
-  const closable=['help','set','prof','dlg','upd'];
+  const closable=['help','set','prof','dlg','pdlg','upd'];
   for(const id of closable){if($(id).classList.contains('open')){$(id).classList.remove('open');return true}}
   if($('bill').classList.contains('open')||$('endDlg').classList.contains('open'))return true;
   if($('sugg').children.length){$('sugg').innerHTML='';if(document.activeElement)document.activeElement.blur();return true}
@@ -2054,7 +2099,7 @@ $('hNoPay').addEventListener('click',()=>armHelp('hNoPay',()=>{
 }));
 $('hRestart').addEventListener('click',()=>armHelp('hRestart',()=>{
   if(!M||M.done)return;
-  const keep={agreed:M.agreed,nav:M.nav};const fr=M.from,fl=M.fromLabel;
+  const keep={agreed:M.agreed,pauschal:M.pauschal,nav:M.nav};const fr=M.from,fl=M.fromLabel;
   M=mNew(keep);M.from=fr;M.fromLabel=fl;mSave(true);mRender();
 }));
 
