@@ -230,16 +230,24 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .tog{flex:1;height:42px;border:0;border-radius:12px;background:var(--field);color:var(--sub);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap;padding:0 8px}
 .tog.on{background:var(--ink);color:var(--bg)}
 .pay2{display:flex;flex-direction:column;gap:10px;margin-top:14px}
-.pay-card{min-height:76px;border:1.5px solid #dcdce2;border-radius:16px;background:#fff;color:#111214;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px 12px;box-shadow:0 2px 8px rgba(0,0,0,.06);transition:transform .12s}
-.pay-card .pc-t{font-weight:800;font-size:17px}
-.pc-marks{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
-.mk{font-style:normal;font-size:12px;font-weight:800;padding:4px 8px;border-radius:6px;border:1px solid #e3e3e8;background:#fafafa;color:#1a1f36;letter-spacing:.01em;white-space:nowrap}
-.mk.visa{font-style:italic;letter-spacing:.06em}
-.pay-cash{height:60px;border:0;border-radius:16px;background:#1fae5b;color:#fff;font-weight:800;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 6px 16px rgba(31,174,91,.3);transition:transform .12s}
-.pay-cash svg{width:22px;height:22px}
-.pay-card:active,.pay-cash:active{transform:scale(.97)}
-.pay-card.on{border-color:var(--blue);box-shadow:0 0 0 3px #0a84ff33}
-.pay-cash.on{background:#18924c}
+/* Bezahl-Zeilen im Apple-Stil, hell und dunkel */
+.pay-row{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:18px;padding:12px 14px 12px 12px;cursor:pointer;text-align:left;font-family:inherit;transition:transform .12s,box-shadow .2s}
+.pay-row:active{transform:scale(.98)}
+.pay-ic{flex:none;width:44px;height:44px;border-radius:13px;display:grid;place-items:center}
+.pay-ic svg{width:24px;height:24px}
+.pay-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.pay-tx b{font-size:17px;font-weight:800;line-height:1.15}
+.pay-tx small{font-size:13px;font-weight:600;opacity:.85}
+.chev{flex:none;width:18px;height:18px;opacity:.45}
+.pay-card{background:var(--field);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.pay-card .pay-ic{background:var(--blue);color:#fff}
+.marks{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.marks img{height:22px;width:auto;display:block}
+.pay-cash{background:linear-gradient(135deg,#34c759 0%,#22a94f 55%,#1a9445 100%);color:#fff;box-shadow:0 8px 20px rgba(34,169,79,.32),inset 0 1px 0 rgba(255,255,255,.28);min-height:68px}
+.pay-cash .pay-ic{background:rgba(255,255,255,.2);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.pay-cash .chev{opacity:.8}
+.pay-card.on{box-shadow:inset 0 0 0 2px var(--blue)}
+.pay-cash.on{filter:brightness(.92)}
 .help-btn{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:var(--field);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
 .help-btn svg{width:22px;height:22px}
 .nav-top .help-btn{background:rgba(255,255,255,.12);color:#fff;width:44px;height:44px}
@@ -485,8 +493,16 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
     </div>
     <div class="bill-rows" id="billRows"></div>
     <div class="pay2" id="paySeg">
-      <button data-v="karte" class="pay-card"><span class="pc-t">Kartenzahlung</span><span class="pc-marks"><i class="mk visa">VISA</i><i class="mk mc">Mastercard</i><i class="mk ap">Apple Pay</i><i class="mk gp">Google Pay</i></span></button>
-      <button data-v="bar" class="pay-cash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>Barzahlung</button>
+      <button data-v="karte" class="pay-row pay-card">
+        <span class="pay-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19M6.5 15h4"/></svg></span>
+        <span class="pay-tx"><b>Kartenzahlung</b><span class="marks"><img src="pay/visa.png" alt="Visa"><img src="pay/mastercard.png" alt="Mastercard"><img src="pay/amex.png" alt="American Express"><img src="pay/applepay.png" alt="Apple Pay"><img src="pay/googlepay.png" alt="Google Pay"></span></span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+      <button data-v="bar" class="pay-row pay-cash">
+        <span class="pay-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6.5" width="20" height="11" rx="2.2"/><circle cx="12" cy="12" r="2.7"/><path d="M5.5 10v4M18.5 10v4"/></svg></span>
+        <span class="pay-tx"><b>Barzahlung</b><small>Betrag in bar erhalten</small></span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
     </div>
     <div class="actions">
       <button class="btn" id="billCopy">Kopieren</button>

@@ -1,5 +1,5 @@
 // Offline-Cache für die App-Hülle. Karte, Suche und Route brauchen Internet.
-const CACHE = 'taxipreis-v31';
+const CACHE = 'taxipreis-v32';
 const SHELL = [
   './',
   './index.html',
@@ -14,7 +14,8 @@ const SHELL = [
   './vendor/maplibre-gl.js',
   './vendor/leaflet-maplibre-gl.js',
   './vendor/wien.json',
-  './vendor/airport.json'
+  './vendor/airport.json',
+  './pay/visa.png','./pay/mastercard.png','./pay/amex.png','./pay/applepay.png','./pay/googlepay.png'
 ];
 
 self.addEventListener('install', e => {
