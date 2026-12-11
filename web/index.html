@@ -581,18 +581,18 @@ function inRing(lon,lat,ring){
 }
 const inWien=(lon,lat)=>WIEN.some(r=>inRing(lon,lat,r));
 function distM(a,b){const k=Math.cos(a.lat*Math.PI/180);return Math.hypot((a.lon-b.lon)*111320*k,(a.lat-b.lat)*110540)}
-// Doppelt zählt nur, was nach dem Verlassen von Wien gefahren wird (aus Wien hinaus).
-// Kommt man von außerhalb nach Wien herein, gilt bis zur Stadtgrenze der normale Tarif.
+// In Wien normaler Tarif, alles außerhalb doppelt – in beide Richtungen.
+// segs merkt sich die Reihenfolge (wichtig für die teureren ersten 5 km).
 function splitKm(coords){
-  let kin=0,kout=0,wasIn=false;
+  let kin=0,kout=0;const segs=[];
   for(let i=1;i<coords.length;i++){
     const a=coords[i-1],b=coords[i];
     const d=distM({lat:a[1],lon:a[0]},{lat:b[1],lon:b[0]})/1000;
-    const inside=inWien((a[0]+b[0])/2,(a[1]+b[1])/2);
-    if(inside)wasIn=true;
-    if(inside||!wasIn)kin+=d;else kout+=d;
+    const out=!inWien((a[0]+b[0])/2,(a[1]+b[1])/2);
+    if(out)kout+=d;else kin+=d;
+    if(segs.length&&segs[segs.length-1][1]===out)segs[segs.length-1][0]+=d;else segs.push([d,out]);
   }
-  return {kin,kout};
+  return {kin,kout,segs};
 }
 fetch('vendor/wien.json').then(r=>r.ok?r.json():null).then(j=>{
   const g=j&&(j.geojson||j.geometry||j);
@@ -625,10 +625,16 @@ function calcPrice(r){
     if(k2>0)rows.push([`Strecke ab 5 km (${kmTxt(k2)})`,f20(k2*t.km2)]);
     rows.push([`Zeit (ca. ${Math.max(1,Math.round(mins))} min)`,f20(mins*t.min)]);
   }else{
-    const inCost=tierCost(0,kin,t)+mIn*t.min;
-    const outCost=tierCost(kin,km,t)+mOut*t.min;
+    // Weg-Kosten in Fahrtreihenfolge (Strecken-Anteile auf die echte Routenlänge skaliert)
+    let inD=0,outD=0;
+    if(r.segs&&r.segs.length){
+      const tot=r.segs.reduce((x,y)=>x+y[0],0)||1,sc=km/tot;let cum=0;
+      r.segs.forEach(([d,o])=>{const dd=d*sc,c=tierCost(cum,cum+dd,t);cum+=dd;if(o)outD+=c;else inD+=c});
+    }else{inD=tierCost(0,kin,t);outD=tierCost(kin,km,t)}
+    const inCost=inD+mIn*t.min;
+    const outCost=outD+mOut*t.min;
     rows.push([`Taxameter in Wien (${kmTxt(kin)})`,f20(inCost)]);
-    rows.push([`Ab Stadtgrenze (${kmTxt(kout)}) × 2`,f20(outCost*2)]);
+    rows.push([`Außerhalb Wien (${kmTxt(kout)}) × 2`,f20(outCost*2)]);
   }
   // Fixpreis: Taxameter-Schätzung + 20 %
   const meterPart=rows.reduce((s,x)=>s+x[1],0);
@@ -1635,7 +1641,7 @@ function mOnPos(pos){
   const acc=c.accuracy||50;
   if(acc>60)return;
   mTickTime();
-  if(!M.last){M.last={...here,t:now};const ins=inWien(here.lon,here.lat);if(ins)M.seenIn=true;M.out=!ins&&!!M.seenIn;mSave(true);mRender();return}
+  if(!M.last){M.last={...here,t:now};M.out=!inWien(here.lon,here.lat);mSave(true);mRender();return}
   const d=distM(M.last,here),dt=Math.max(0.5,(now-M.last.t)/1000);
   const sp=typeof c.speed==='number'&&c.speed>=0?c.speed:d/dt;
   // Stillstand / GPS-Zittern nicht als Strecke zählen
@@ -1643,11 +1649,9 @@ function mOnPos(pos){
   // Unmögliche Sprünge verwerfen (über 200 km/h)
   if(d/dt>55){M.last={...here,t:now};mRender();return}
   const mid={lat:(M.last.lat+here.lat)/2,lon:(M.last.lon+here.lon)/2};
-  const midIn=inWien(mid.lon,mid.lat);if(midIn)M.seenIn=true;
-  // doppelt nur aus Wien hinaus (nachdem man in Wien war)
-  mAddDist(d/1000,!midIn&&!!M.seenIn);
-  const hereIn=inWien(here.lon,here.lat);if(hereIn)M.seenIn=true;
-  M.out=!hereIn&&!!M.seenIn;
+  // außerhalb Wiens doppelt – egal in welche Richtung
+  mAddDist(d/1000,!inWien(mid.lon,mid.lat));
+  M.out=!inWien(here.lon,here.lat);
   M.last={...here,t:now};
   mSave();mRender();
 }
@@ -1680,7 +1684,7 @@ function meterBill(){
   if(f20(M.c1)>0)rows.push([`Strecke bis 5 km (${kmTxt(M.km1)})`,f20(M.c1),1]);
   if(f20(M.c2)>0)rows.push([`Strecke ab 5 km (${kmTxt(M.km2)})`,f20(M.c2),1]);
   if(f20(M.cTime)>0)rows.push([`Zeit (${Math.max(1,Math.round(M.sec/60))} min)`,f20(M.cTime),1]);
-  if(!atAirport&&f20(M.outExtra)>0)rows.push([`Ab Stadtgrenze ×2 (${kmTxt(M.outKm)})`,f20(M.outExtra),1]);
+  if(!atAirport&&f20(M.outExtra)>0)rows.push([`Außerhalb Wien ×2 (${kmTxt(M.outKm)})`,f20(M.outExtra),1]);
   rows.push(['Taxameter',mMeter(atAirport),0]);
   if(M.ordered)rows.push(['Bestellzuschlag (App/Funk)',T.zuschlagBestellung,0]);
   if(M.pax)rows.push(['Mehr als 4 Fahrgäste',T.zuschlagPax,0]);
