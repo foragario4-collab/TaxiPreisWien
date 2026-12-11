@@ -52,9 +52,6 @@ button{font-family:inherit}
 .ins svg{width:18px;height:18px;display:block}
 .ins:active{background:var(--line)}
 .sugg mark{background:none;color:inherit;font-weight:800}
-#trafficBtn{display:none}
-.has-tt #trafficBtn{display:grid}
-#trafficBtn.on{background:var(--blue);color:#fff}
 .live{display:none;align-items:center;gap:8px;margin:8px 2px 0;font-size:13.5px;font-weight:600;color:var(--sub)}
 .live.show{display:flex}
 .live i{flex:none;width:9px;height:9px;border-radius:50%;background:#1fae5b}
@@ -215,9 +212,6 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
   <div class="tools">
     <button class="round glass" id="locate" aria-label="Mein Standort">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg>
-    </button>
-    <button class="round glass" id="trafficBtn" aria-label="Live-Verkehr anzeigen">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="8" y="2.5" width="8" height="19" rx="3"/><circle cx="12" cy="7" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="17" r="1.6" fill="currentColor"/></svg>
     </button>
   </div>
 </div>
@@ -477,7 +471,7 @@ function applyTheme(first){
   dark=t==='dark'||(t==='auto'&&!!(mq&&mq.matches));
   const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=dark?'#000000':'#f2f2f5';
   try{if(window.AndroidApp&&window.AndroidApp.setDarkBars)window.AndroidApp.setDarkBars(dark)}catch(e){}
-  if(!first&&was!==dark){initBase();if(trafficOn)setTraffic(true)}
+  if(!first&&was!==dark)initBase();
 }
 applyTheme(true);
 if(mq){const onMq=()=>{if((store.data.theme||'auto')==='auto')applyTheme(false)};if(mq.addEventListener)mq.addEventListener('change',onMq);else if(mq.addListener)mq.addListener(onMq)}
@@ -658,17 +652,25 @@ async function photon(q,c){
   }
   return out;
 }
+// Passende Treffer, die nächsten zuerst (genaue Treffer vor Tippfehler-Treffern)
 function pick(q,list){
+  const ref=state.from||null;
   const seen=new Set(),res=[];
   list.forEach((it,i)=>{
     const key=(it.title+'|'+it.pc).toLowerCase();
     if(seen.has(key))return;
     const sc=matchScore(q,it);
     if(sc<0)return;
-    seen.add(key);res.push({...it,_s:sc,_i:i});
+    seen.add(key);
+    const d=ref?distM(ref,it):i;
+    res.push({...it,_s:sc,_d:d});
   });
-  res.sort((a,b)=>a._s-b._s||a._i-b._i);
-  return res.slice(0,7);
+  res.sort((a,b)=>a._s-b._s||a._d-b._d);
+  return res.slice(0,7).map(r=>{
+    if(!ref)return r;
+    const km=r._d/1000,dt=km<1?Math.round(r._d/10)*10+' m':km.toFixed(1).replace('.',',')+' km';
+    return {...r,sub:dt+(r.sub?' · '+r.sub:'')};
+  });
 }
 async function search(q){
   const c=state.from||{lat:VIENNA[0],lon:VIENNA[1]};
@@ -816,30 +818,6 @@ async function getRoute(a,b,withSteps){
   return osrmRoute(a,b,withSteps);
 }
 
-/* Live-Verkehr auf der Karte */
-let trafficLayer=null,trafficOn=!!TT&&store.data.traffic!==false;
-function setTraffic(on){
-  trafficOn=on;
-  if(trafficLayer){map.removeLayer(trafficLayer);trafficLayer=null}
-  $('trafficBtn').classList.toggle('on',on);
-  if(!on||!TT)return;
-  const k=encodeURIComponent(TT_KEY);
-  const urls=TT_PROXY?[`${TT_PROXY}/traffic/{z}/{x}/{y}.png`]:[
-    `https://api.tomtom.com/traffic/map/4/tile/flow/relative-delay/{z}/{x}/{y}.png?key=${k}&tileSize=256`,
-    `https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${k}&tileSize=256`,
-    `https://api.tomtom.com/maps/orbis/traffic/flow/raster/tile/{z}/{x}/{y}?apiVersion=2&style=${dark?'dark':'light'}&tileSize=256&key=${k}`
-  ];
-  let i=0;
-  const make=()=>{
-    let err=0,ok=0;
-    trafficLayer=L.tileLayer(urls[i],{maxZoom:20,opacity:.95,pane:'traffic',attribution:'Verkehr © TomTom'}).addTo(map);
-    trafficLayer.on('tileload',()=>{ok++});
-    trafficLayer.on('tileerror',()=>{err++;if(err>=4&&ok===0&&i<urls.length-1){map.removeLayer(trafficLayer);i++;make()}});
-  };
-  make();
-}
-$('trafficBtn').addEventListener('click',()=>{setTraffic(!trafficOn);store.data.traffic=trafficOn;store.save()});
-setTraffic(trafficOn);
 
 // Route zeichnen: blau, Stau-Abschnitte orange/rot
 function drawRoute(ll,jams,w){
@@ -1087,13 +1065,13 @@ $('setOk').addEventListener('click',async()=>{
   const k=cleanKey($('setKey').value);
   if(k===(store.data.ttKey||'')&&k){setHint('Gespeichert.','ok');setTimeout(()=>$('set').classList.remove('open'),700);return}
   store.data.ttKey=k;store.save();refreshTT();initBase();
-  if(!k){setTraffic(false);setHint('Live-Verkehr ist aus.');if(state.to)route();return}
+  if(!k){setHint('Live-Verkehr ist aus.');if(state.to)route();return}
   setHint('Schlüssel wird geprüft…');
   const a=state.from||{lat:VIENNA[0],lon:VIENNA[1]};
   try{
     await ttRoute(a,{lat:a.lat+0.01,lon:a.lon+0.01});
     setHint('Schlüssel funktioniert – Live-Verkehr ist an.','ok');
-    store.data.traffic=true;store.save();setTraffic(true);
+
     if(state.to)route();
     setTimeout(()=>$('set').classList.remove('open'),1200);
   }catch(e){
