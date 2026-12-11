@@ -64,7 +64,9 @@ button{font-family:inherit}
 .live.slow i{background:#ff9f0a}.live.jam i{background:#ff3b30}
 
 /* Bottom Sheet */
-.sheet{position:fixed;z-index:6;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;border-radius:26px 26px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));max-height:80vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.sheet{position:fixed;z-index:6;left:0;right:0;bottom:var(--kb,0px);margin:0 auto;max-width:560px;border-radius:26px 26px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));max-height:calc(var(--vvh,100vh) * .8);overflow-y:auto;-webkit-overflow-scrolling:touch;transition:bottom .2s}
+.kb-open .sheet{max-height:calc(var(--vvh,100vh) - env(safe-area-inset-top) - 16px);padding-bottom:12px}
+.kb-open .top{display:none}
 @media (min-width:600px){.sheet{bottom:16px;border-radius:26px;left:16px;right:auto;width:420px;max-height:calc(100vh - 100px)}.leaflet-bottom{bottom:0}}
 .grip{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
 .route{position:relative;background:var(--field);border-radius:16px;padding:0 52px 0 40px}
@@ -152,10 +154,10 @@ details[open] summary::after{transform:rotate(-90deg)}
 @keyframes sp{to{transform:rotate(360deg)}}
 
 /* Dialog */
-.dlg{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.4);display:none;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.dlg{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.4);display:none;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom) + var(--kb,0px))}
 .dlg.open{display:flex;animation:fade .2s}
 @keyframes fade{from{opacity:0}}
-.dlg .box{width:100%;max-width:420px;background:var(--solid);border-radius:22px;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.dlg .box{width:100%;max-width:420px;background:var(--solid);border-radius:22px;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.3);max-height:calc(var(--vvh,100vh) - 32px - env(safe-area-inset-top));overflow-y:auto}
 .dlg h2{margin:0 0 4px;font-size:20px;font-weight:700}
 .dlg p{margin:0 0 14px;color:var(--sub);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dlg input{width:100%;height:48px;border:0;border-radius:12px;background:var(--field);color:var(--ink);font:500 16px Inter,system-ui,sans-serif;padding:0 14px;outline:none}
@@ -231,6 +233,10 @@ body.meter:not(.nav) .mtr{display:flex}
 .badge{flex:none;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--line);color:var(--ink)}
 .badge.m-karte{background:#0a84ff22;color:var(--blue)}.badge.m-bar{background:#1fae5b22;color:#1fae5b}
 .end-sub{color:var(--sub);font-size:14px;margin:2px 0 4px}
+.storno{display:block;width:100%;margin-top:12px;border:0;background:none;color:var(--red);font-weight:700;font-size:14px;cursor:pointer;padding:8px;min-height:40px}
+.storno.armed{background:var(--red);color:#fff;border-radius:12px}
+.nav-bot .mtr-x{margin-right:2px}
+#recentWrap{display:none!important}
 .del-btn{margin-top:10px;width:100%;height:42px;border:0;border-radius:12px;background:#ff3b3018;color:var(--red);font-weight:700;font-size:14px;cursor:pointer}
 .del-btn.armed{background:var(--red);color:#fff}
 .prof-det{display:none;margin-top:8px;font-size:13px;color:var(--sub)}
@@ -319,15 +325,6 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
     <div class="chips" id="chips"></div>
   </div>
 
-  <div class="opts">
-    <div class="seg" id="pax">
-      <button data-v="1" class="on">1–4 Pers.</button><button data-v="5">5+ Pers.</button>
-    </div>
-    <div class="seg" id="tarif">
-      <button data-v="auto" class="on">Auto</button><button data-v="tag">Tag</button><button data-v="nacht">Nacht</button>
-    </div>
-  </div>
-
   <div class="msg" id="msg">Standort wird gesucht…</div>
   <button class="btn meter-free" id="meterFree"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 13V9M10 2h4"/></svg>Taxameter ohne Ziel starten</button>
 
@@ -380,6 +377,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
   <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg>
 </button>
 <div class="nav-bot glass" id="navBot">
+  <button class="mtr-x" id="navCancel" aria-label="Fahrt stornieren">×</button>
   <div class="nav-eta"><b id="navEta">--:--</b><span id="navRest">Ankunft</span></div>
   <div class="nav-price" id="navPrice"></div>
   <button class="end-btn" id="navEnd">Beenden</button>
@@ -429,6 +427,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
       <button class="btn" id="billCopy">Kopieren</button>
       <button class="btn primary" id="billOk">Speichern</button>
     </div>
+    <button class="storno" data-storno>Fahrt stornieren (nicht speichern)</button>
   </div>
 </div>
 
@@ -441,6 +440,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
       <button data-v="karte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg>Karte</button>
       <button data-v="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>Bar</button>
     </div>
+    <button class="storno" data-storno>Fahrt stornieren (nicht speichern)</button>
   </div>
 </div>
 
@@ -536,7 +536,7 @@ const fmt=n=>n.toLocaleString('de-AT',{style:'currency',currency:'EUR'});
 const round20=n=>Math.ceil(n*5-1e-9)/5;
 const kmTxt=n=>n.toFixed(1).replace('.',',')+' km';
 
-const state={from:null,to:null,pax:store.data.pax===5?5:1,tarif:['auto','tag','nacht'].includes(store.data.tarif)?store.data.tarif:'auto',active:'to'};
+const state={from:null,to:null,pax:1,tarif:'auto',active:'to'};
 
 const NOTE_WIEN='Schätzung nach dem Wiener Taxitarif: 3,80 € + 0,95 €/km bis 5 km, danach 0,58 €/km, dazu 0,58 € pro Minute die ganze Fahrt (Nacht 23–6 Uhr, Sonn- und Feiertag +15 %). Der echte Taxameterpreis hängt vom Verkehr ab.';
 /* Stadtgrenze Wien: genaue Grenze wird beim Build geladen, sonst grobe Ersatz-Grenze */
@@ -1196,7 +1196,7 @@ function seg(id,key){
     showPrice();
   });
 }
-seg('pax','pax');seg('tarif','tarif');
+
 $('swap').addEventListener('click',()=>{
   const a=state.from;state.from=state.to;state.to=a;
   $('from').value=state.from?state.from.label:'';
@@ -1555,19 +1555,20 @@ function mAddDist(dkm,out){
   if(out){M.outKm+=dkm;M.outExtra+=c1+c2}
 }
 function mExtras(){return (M.ordered?T.zuschlagBestellung:0)+(M.pax?T.zuschlagPax:0)}
-// Laufender Preis wie am Taxameter (20-Cent-Schritte), inkl. Zuschläge
+// Laufender Preis wie am Taxameter: beginnt mit Grundtaxe + Zuschlag, ab Stadtgrenze doppelt (20-Cent-Schritte)
 function mLive(){
-  const air=M.destAirport;
-  const v=M.c1+M.c2+M.cTime+(air?0:M.outExtra);
-  return M.grund+Math.floor(v*5+1e-9)/5+mExtras()+(air?T.flughafenRueckfahrt+T.flughafenTicket:0);
+  const v=M.c1+M.c2+M.cTime+(M.destAirport?0:M.outExtra);
+  return M.grund+Math.floor(v*5+1e-9)/5+mExtras();
 }
+// Zum Vergleich mit dem vereinbarten Preis (der beim Flughafen Rückfahrt und Ticket schon enthält)
+function mCompare(){return mLive()+(M.destAirport?T.flughafenRueckfahrt+T.flughafenTicket:0)}
 function mRender(){
   if(!M)return;
   const live=mLive(),txt=fmt(live);
   $('mtrPrice').textContent=txt;
   if(document.body.classList.contains('nav'))$('navPrice').textContent=txt;
   $('mtrTarif').textContent=(isNight(new Date())?'Nachttarif':'Tagtarif')+(M.out?' · außerhalb Wien ×2':'')+(M.agreed?' · vereinbart '+fmt(M.agreed):'');
-  const pay=!(M.agreed&&live<=M.agreed+0.001);
+  const pay=!(M.agreed&&mCompare()<=M.agreed+0.001);
   ['mtrEnd','navEnd'].forEach(id=>{$(id).textContent=pay?'Bezahlen':'Beenden';$(id).classList.toggle('pay',pay)});
 }
 function mOnPos(pos){
@@ -1671,7 +1672,7 @@ function resetAfterTrip(){
 function endTrip(){
   if(!M)return;
   mTickTime();
-  const live=mLive();
+  const live=mCompare();
   if(NAV.on)stopNav(true);
   meterUI(false);
   M.done=true;M.end=Date.now();mClear();
@@ -1788,6 +1789,80 @@ map.on('click',()=>{if(document.body.classList.contains('meter')&&!document.body
 // Laufende Fahrt nach Neustart der App fortsetzen (ohne Navigation)
 try{const sv=JSON.parse(localStorage.getItem(MKEY)||'null');if(sv&&sv.on&&!sv.done&&Date.now()-sv.start<12*3600e3){M=sv;M.nav=false;M.tTick=Math.min(Date.now(),M.tTick||Date.now());meterUI(true);mRender()}}catch(e){}
 
+/* Stornieren: Fahrt verwerfen, nichts wird gespeichert */
+function armBtn(b,txt,orig,fn){
+  if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent=txt;setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent=orig}},3000);return}
+  b.classList.remove('armed');b.textContent=orig;fn();
+}
+function stornoTrip(keepDest){
+  if(NAV.on)stopNav(true);
+  meterUI(false);M=null;mClear();lastBill=null;
+  ['bill','endDlg'].forEach(id=>$(id).classList.remove('open'));
+  if(keepDest&&state.to){placeMarkers();route()}else resetAfterTrip();
+  setMsg('Fahrt storniert – nichts gespeichert.');
+}
+$('navCancel').addEventListener('click',e=>armBtn(e.currentTarget,'Stornieren?','×',()=>stornoTrip(true)));
+document.querySelectorAll('[data-storno]').forEach(b=>b.addEventListener('click',()=>armBtn(b,'Wirklich stornieren?','Fahrt stornieren (nicht speichern)',()=>stornoTrip(false))));
+
+/* Android-Zurück-Taste: erst Fenster/Vorschläge schließen, dann Ziel zurücksetzen, erst dann App verlassen */
+window.__back=function(){
+  const closable=['set','prof','dlg','upd'];
+  for(const id of closable){if($(id).classList.contains('open')){$(id).classList.remove('open');return true}}
+  if($('bill').classList.contains('open')||$('endDlg').classList.contains('open'))return true;
+  if($('sugg').children.length){$('sugg').innerHTML='';if(document.activeElement)document.activeElement.blur();return true}
+  if(document.body.classList.contains('nav')||document.body.classList.contains('meter')){setMsg('Fahrt läuft – zum Beenden „Beenden“ oder × tippen.');return true}
+  if(state.to){$('newBtn').click();if(document.activeElement)document.activeElement.blur();return true}
+  return false;
+};
+
+/* Tastatur: Inhalt immer über der Tastatur (iPhone und Android) */
+(function(){
+  const vv=window.visualViewport;if(!vv)return;
+  const fix=()=>{
+    const kb=Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop));
+    document.documentElement.style.setProperty('--kb',kb+'px');
+    document.documentElement.style.setProperty('--vvh',Math.round(vv.height)+'px');
+    const typing=document.activeElement&&document.activeElement.tagName==='INPUT';
+    document.body.classList.toggle('kb-open',typing&&(kb>80||window.innerHeight<screen.height*0.6));
+  };
+  vv.addEventListener('resize',fix);vv.addEventListener('scroll',fix);
+  document.addEventListener('focusin',()=>setTimeout(fix,60));
+  document.addEventListener('focusout',()=>setTimeout(fix,120));
+  fix();
+})();
+
+/* Standort laufend aktualisieren – auch nach dem Wiederöffnen der App */
+let idleWatch=null,lastRouteFrom=null,lastRouteAt=0,lastRevAt=0;
+function onIdlePos(p){
+  if(NAV.on||M)return;
+  const c=p.coords,here={lat:c.latitude,lon:c.longitude};
+  if(c.accuracy>150)return;
+  if(state.from&&!state.from.gps)return;               // Abholort wurde von Hand gesetzt
+  const first=!state.from;
+  const moved=state.from?distM(state.from,here):1e9;
+  if(typeof c.heading==='number'&&isFinite(c.heading)&&(c.speed||0)>1)carHeading=c.heading;
+  else if(state.from&&moved>8)carHeading=bearing(state.from,here);
+  state.from={lat:here.lat,lon:here.lon,label:state.from?state.from.label:'Mein Standort',gps:true};
+  if(first||!$('from').value)$('from').value=state.from.label;
+  if(fromMarker){fromMarker.setLatLng([here.lat,here.lon]);turnCar(fromMarker)}else placeMarkers();
+  if(first){if(!state.to)centerVisible(here.lat,here.lon,16);setMsg(state.to?'':'Wohin soll es gehen?')}
+  const now=Date.now();
+  if((first||moved>60)&&now-lastRevAt>15000){
+    lastRevAt=now;
+    reverse(here.lat,here.lon).then(r=>{if(r&&state.from&&state.from.gps){state.from.label=r.title;if(document.activeElement!==$('from'))$('from').value=r.title}}).catch(()=>{});
+  }
+  if(state.to&&(!lastRouteFrom||distM(lastRouteFrom,here)>200)&&now-lastRouteAt>20000){lastRouteFrom=here;lastRouteAt=now;skipFit=true;route()}
+}
+function startIdleWatch(){
+  if(!navigator.geolocation)return;
+  if(idleWatch!==null){navigator.geolocation.clearWatch(idleWatch);idleWatch=null}
+  idleWatch=navigator.geolocation.watchPosition(onIdlePos,()=>{},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'){startIdleWatch();if(!NAV.on&&!M&&(!state.from||state.from.gps))locate()}
+});
+window.addEventListener('pageshow',()=>startIdleWatch());
+
 /* X in den Adressfeldern: schnell löschen */
 document.querySelectorAll('.clr').forEach(b=>{
   b.addEventListener('mousedown',e=>e.preventDefault());
@@ -1801,6 +1876,7 @@ document.querySelectorAll('.clr').forEach(b=>{
 
 renderChips();renderRecent();updateLists();
 locate();
+startIdleWatch();
 setTimeout(()=>checkUpdate(false),2500);
 
 /* Offline-Cache fürs iPhone (nicht in der Android-App) */

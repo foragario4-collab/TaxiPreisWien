@@ -355,14 +355,18 @@ public class MainActivity extends Activity {
         super.onPause();
     }
 
+    // Zurück-Taste: zuerst entscheidet die App (Fenster schließen, Ziel zurücksetzen …),
+    // erst wenn nichts mehr offen ist, wird die App verlassen
     @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() {
-        if (webView.canGoBack()) {
-            webView.goBack();
-        } else {
-            super.onBackPressed();
+        if (webView == null) {
+            finish();
+            return;
         }
+        webView.evaluateJavascript("(window.__back&&window.__back())?'1':'0'", value -> {
+            if (value == null || !value.contains("1")) finish();
+        });
     }
 
     @Override
