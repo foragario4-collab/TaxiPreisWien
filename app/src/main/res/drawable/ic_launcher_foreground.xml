@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 108x108 Vordergrund, sichtbarer Bereich ca. 66x66 in der Mitte -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Ortsmarker -->
+    <path
+        android:fillColor="#111214"
+        android:pathData="M54,26 C45.7,26 39,32.7 39,41 C39,52 54,68 54,68 C54,68 69,52 69,41 C69,32.7 62.3,26 54,26 Z M54,47 C50.7,47 48,44.3 48,41 C48,37.7 50.7,35 54,35 C57.3,35 60,37.7 60,41 C60,44.3 57.3,47 54,47 Z" />
+    <!-- Schachbrett-Band -->
+    <path
+        android:fillColor="#111214"
+        android:pathData="M30,72h6v5h-6z M42,72h6v5h-6z M54,72h6v5h-6z M66,72h6v5h-6z M36,77h6v5h-6z M48,77h6v5h-6z M60,77h6v5h-6z M72,77h6v5h-6z" />
+</vector>
