@@ -126,7 +126,11 @@ button{font-family:inherit}
 .result{margin-top:14px;display:none}
 .result.show{display:block;animation:up .35s cubic-bezier(.2,.8,.2,1)}
 @keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-.price{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;background:var(--taxi);color:var(--taxi-ink);border-radius:20px;padding:16px 18px}
+.price{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;background:var(--taxi);color:var(--taxi-ink);border-radius:20px;padding:16px 18px;cursor:pointer;transition:transform .12s,box-shadow .2s;box-shadow:0 6px 18px rgba(255,196,0,.28)}
+.price:active{transform:scale(.98)}
+.price .meta .go-pill{display:inline-flex;align-items:center;gap:5px;margin-bottom:8px;padding:6px 12px 6px 9px;border-radius:999px;background:var(--taxi-ink);color:var(--taxi);font-size:14px;font-weight:800}
+.price .meta .go-pill svg{width:14px;height:14px}
+.go-row{display:none!important}
 .price .lbl{font-size:13px;font-weight:600;opacity:.75}
 .price .big{font-size:clamp(38px,11vw,52px);font-weight:800;line-height:1.05;letter-spacing:-.02em;white-space:nowrap}
 .price .meta{text-align:right;font-weight:600;font-size:14px;white-space:nowrap}
@@ -345,9 +349,9 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
   <button class="btn meter-free" id="meterFree"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 13V9M10 2h4"/></svg>Taxameter starten</button>
 
   <div class="result" id="result">
-    <div class="price">
+    <div class="price" id="priceBtn" role="button" tabindex="0" aria-label="Fahrt starten">
       <div><div class="lbl" id="plbl">Geschätzter Fahrpreis</div><div class="big" id="pbig">–</div></div>
-      <div class="meta"><span id="pkm">–</span><span id="pmin">–</span></div>
+      <div class="meta"><span class="go-pill"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>Start</span><span id="pkm">–</span><span id="pmin">–</span></div>
     </div>
     <div class="live" id="live"><i></i><span id="liveTxt"></span></div>
     <div class="go-row">
@@ -551,6 +555,8 @@ function isHoliday(d){
 function isNight(d){const h=d.getHours();return d.getDay()===0||isHoliday(d)||h>=23||h<6}
 const fmt=n=>n.toLocaleString('de-AT',{style:'currency',currency:'EUR'});
 const round20=n=>Math.ceil(n*5-1e-9)/5;
+// Taxameter springt in 20-Cent-Schritten: jede Zeile abrunden
+const f20=n=>Math.floor(Math.max(0,n)*5+1e-9)/5;
 const kmTxt=n=>n.toFixed(1).replace('.',',')+' km';
 
 const state={from:null,to:null,pax:1,tarif:'auto',active:'to'};
@@ -610,14 +616,14 @@ function calcPrice(r){
   const rows=[['Grundbetrag',t.grund]];
   if(!outside){
     const k1=Math.min(km,5),k2=Math.max(km-5,0);
-    rows.push([`Strecke bis 5 km (${kmTxt(k1)})`,k1*t.km1]);
-    if(k2>0)rows.push([`Strecke ab 5 km (${kmTxt(k2)})`,k2*t.km2]);
-    rows.push([`Zeit (ca. ${Math.max(1,Math.round(mins))} min × ${fmt(t.min)})`,mins*t.min]);
+    rows.push([`Strecke bis 5 km (${kmTxt(k1)})`,f20(k1*t.km1)]);
+    if(k2>0)rows.push([`Strecke ab 5 km (${kmTxt(k2)})`,f20(k2*t.km2)]);
+    rows.push([`Zeit (ca. ${Math.max(1,Math.round(mins))} min)`,f20(mins*t.min)]);
   }else{
     const inCost=tierCost(0,kin,t)+mIn*t.min;
     const outCost=tierCost(kin,km,t)+mOut*t.min;
-    rows.push([`Taxameter in Wien (${kmTxt(kin)})`,inCost]);
-    rows.push([`Ab Stadtgrenze (${kmTxt(kout)}) × 2`,outCost*2]);
+    rows.push([`Taxameter in Wien (${kmTxt(kin)})`,f20(inCost)]);
+    rows.push([`Ab Stadtgrenze (${kmTxt(kout)}) × 2`,f20(outCost*2)]);
   }
   // Fixpreis: Taxameter-Schätzung + 20 %
   const meterPart=rows.reduce((s,x)=>s+x[1],0);
@@ -627,7 +633,7 @@ function calcPrice(r){
     rows.push(['Flughafen: Rückfahrt',T.flughafenRueckfahrt]);
     rows.push(['Flughafen: Ticket',T.flughafenTicket]);
   }
-  rows.push(['Fixpreis-Aufschlag (+20 %)',meterPart*0.2]);
+  rows.push(['Fixpreis-Aufschlag (+20 %)',round20(meterPart*0.2)]);
   return {mode,rows,total:round20(rows.reduce((s,x)=>s+x[1],0)),outside,toAirport};
 }
 
@@ -1105,7 +1111,7 @@ function showPrice(){
   lv.className='live'+(lastRoute.traffic?' show':'')+(dm>=8?' jam':dm>=2?' slow':'');
   $('liveTxt').textContent=dm>=1?'Live-Verkehr: +'+dm+' min Verzögerung':'Live-Verkehr: freie Fahrt';
   $('pband').textContent=fmt(p.total*0.8)+' – '+fmt(p.total*1.2);
-  $('rows').innerHTML=p.rows.map(r=>`<div><span>${esc(r[0])}</span><span>${fmt(r[1])}</span></div>`).join('')+`<div class="tot"><span>Gesamt (auf 20 Cent)</span><span>${fmt(p.total)}</span></div>`;
+  $('rows').innerHTML=p.rows.map(r=>`<div><span>${esc(r[0])}</span><span>${fmt(r[1])}</span></div>`).join('')+`<div class="tot"><span>Gesamt</span><span>${fmt(p.total)}</span></div>`;
   const res=$('result');
   if(!res.classList.contains('show')){res.classList.add('show')}
   updateLists();
@@ -1576,10 +1582,8 @@ function mAddDist(dkm,out){
 }
 function mExtras(){return (M.ordered?T.zuschlagBestellung:0)+(M.pax?T.zuschlagPax:0)}
 // Laufender Preis wie am Taxameter: beginnt mit Grundtaxe + Zuschlag, ab Stadtgrenze doppelt (20-Cent-Schritte)
-function mLive(){
-  const v=M.c1+M.c2+M.cTime+(M.destAirport?0:M.outExtra);
-  return M.grund+Math.floor(v*5+1e-9)/5+mExtras();
-}
+function mMeter(air){return M.grund+f20(M.c1)+f20(M.c2)+f20(M.cTime)+(air?0:f20(M.outExtra))}
+function mLive(){return mMeter(M.destAirport)+mExtras()}
 // Zum Vergleich mit dem vereinbarten Preis (der beim Flughafen Rückfahrt und Ticket schon enthält)
 function mCompare(){return mLive()+(M.destAirport?T.flughafenRueckfahrt+T.flughafenTicket:0)}
 function mRender(){
@@ -1648,12 +1652,11 @@ function meterBill(){
   const atAirport=!!endPos&&(distM(endPos,AIRPORT)<2500||distM(endPos,{lat:48.1103,lon:16.5697})<2500);
   // Detailzeilen (grau) und darunter der Taxameter-Betrag wie am Gerät
   const rows=[['Grundbetrag'+(M.grund>3.8?' (Nacht)':''),M.grund,1]];
-  if(M.km1>0.005)rows.push([`Strecke bis 5 km (${kmTxt(M.km1)})`,M.c1,1]);
-  if(M.km2>0.005)rows.push([`Strecke ab 5 km (${kmTxt(M.km2)})`,M.c2,1]);
-  rows.push([`Zeit (${Math.max(1,Math.round(M.sec/60))} min)`,M.cTime,1]);
-  if(!atAirport&&M.outExtra>0.005)rows.push([`Ab Stadtgrenze ×2 (${kmTxt(M.outKm)})`,M.outExtra,1]);
-  const variable=M.c1+M.c2+M.cTime+(atAirport?0:M.outExtra);
-  rows.push(['Taxameter',M.grund+Math.floor(variable*5+1e-9)/5,0]);
+  if(f20(M.c1)>0)rows.push([`Strecke bis 5 km (${kmTxt(M.km1)})`,f20(M.c1),1]);
+  if(f20(M.c2)>0)rows.push([`Strecke ab 5 km (${kmTxt(M.km2)})`,f20(M.c2),1]);
+  if(f20(M.cTime)>0)rows.push([`Zeit (${Math.max(1,Math.round(M.sec/60))} min)`,f20(M.cTime),1]);
+  if(!atAirport&&f20(M.outExtra)>0)rows.push([`Ab Stadtgrenze ×2 (${kmTxt(M.outKm)})`,f20(M.outExtra),1]);
+  rows.push(['Taxameter',mMeter(atAirport),0]);
   if(M.ordered)rows.push(['Bestellzuschlag (App/Funk)',T.zuschlagBestellung,0]);
   if(M.pax)rows.push(['Mehr als 4 Fahrgäste',T.zuschlagPax,0]);
   if(atAirport){rows.push(['Flughafen: Rückfahrt',T.flughafenRueckfahrt,0]);rows.push(['Flughafen: Ticket',T.flughafenTicket,0])}
@@ -1808,6 +1811,9 @@ $('mtrCancel').addEventListener('click',()=>{
 });
 // Mit Ziel: Fahrt starten = Navigation + Taxameter
 $('meterBtn').addEventListener('click',()=>startNav());
+// Tipp auf den Fahrpreis startet die Fahrt (Navigation + Taxameter)
+$('priceBtn').addEventListener('click',()=>{if(lastRoute)startNav()});
+$('priceBtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(lastRoute)startNav()}});
 $('meterFree').addEventListener('click',()=>meterStart({}));
 map.on('dragstart',()=>{if(document.body.classList.contains('meter'))mFollow=false});
 map.on('click',()=>{if(document.body.classList.contains('meter')&&!document.body.classList.contains('nav')&&mMarker){mFollow=true;const p=mMarker.getLatLng();centerVisible(p.lat,p.lng,16)}});
