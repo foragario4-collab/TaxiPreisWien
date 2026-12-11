@@ -63,4 +63,13 @@ jobs:
 
       - name: Veröffentlichen
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Kurz warten (GitHub-Aussetzer)
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+
+      - name: Veröffentlichen (2. Versuch)
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
