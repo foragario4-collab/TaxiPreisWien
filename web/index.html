@@ -133,8 +133,11 @@ button{font-family:inherit}
 .price:active{transform:scale(.97);box-shadow:0 3px 10px rgba(255,196,0,.3),inset 0 1px 0 rgba(255,255,255,.45)}
 .go-row{display:none!important}
 .price .lbl{font-size:13px;font-weight:600;opacity:.75}
-.price .big{font-size:clamp(38px,11vw,52px);font-weight:800;line-height:1.05;letter-spacing:-.02em;white-space:nowrap}
-.price .meta{text-align:right;font-weight:600;font-size:14px;white-space:nowrap}
+.price .lbl{display:none}
+.price{align-items:center;padding:18px 20px}
+.price .big{font-size:clamp(44px,13vw,60px);font-weight:800;line-height:1.02;letter-spacing:-.02em;white-space:nowrap}
+.price .meta{text-align:right;font-weight:700;font-size:19px;line-height:1.3;white-space:nowrap}
+.price .meta #pmin{font-size:22px;font-weight:800}
 .price .meta span{display:block}
 .actions{display:flex;gap:8px;margin-top:10px}
 .btn{flex:1;height:48px;border:0;border-radius:calc(var(--r) - 2px);background:var(--field);color:var(--ink);font-weight:600;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;white-space:nowrap}
@@ -218,7 +221,7 @@ body.meter:not(.nav) .mtr{display:flex}
 body.meter.air:not(.nav) .mtr{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"main main tot" "x btn btn";row-gap:10px;padding:12px 12px 10px 14px}
 body.air .mtr-main{grid-area:main}
 body.air .mtr-tot{grid-area:tot;align-self:end}
-body.air .mtr-x{grid-area:x}
+body.air #mtrCancel{grid-area:x}
 body.air #mtrEnd{grid-area:btn;width:100%}
 .nav-price small{display:block;font-size:12px;color:var(--sub);font-weight:700;text-align:right}
 .end-btn{flex:none;height:50px;padding:0 20px;border:0;border-radius:calc(var(--r) - 1px);font-size:16px;font-weight:800;cursor:pointer;background:var(--ink);color:var(--bg);white-space:nowrap}
@@ -226,6 +229,41 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .mtr-opts{display:flex;gap:8px;margin:0 0 12px}
 .tog{flex:1;height:42px;border:0;border-radius:12px;background:var(--field);color:var(--sub);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap;padding:0 8px}
 .tog.on{background:var(--ink);color:var(--bg)}
+.pay2{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.pay-card{min-height:76px;border:1.5px solid #dcdce2;border-radius:16px;background:#fff;color:#111214;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px 12px;box-shadow:0 2px 8px rgba(0,0,0,.06);transition:transform .12s}
+.pay-card .pc-t{font-weight:800;font-size:17px}
+.pc-marks{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.mk{font-style:normal;font-size:12px;font-weight:800;padding:4px 8px;border-radius:6px;border:1px solid #e3e3e8;background:#fafafa;color:#1a1f36;letter-spacing:.01em;white-space:nowrap}
+.mk.visa{font-style:italic;letter-spacing:.06em}
+.pay-cash{height:60px;border:0;border-radius:16px;background:#1fae5b;color:#fff;font-weight:800;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 6px 16px rgba(31,174,91,.3);transition:transform .12s}
+.pay-cash svg{width:22px;height:22px}
+.pay-card:active,.pay-cash:active{transform:scale(.97)}
+.pay-card.on{border-color:var(--blue);box-shadow:0 0 0 3px #0a84ff33}
+.pay-cash.on{background:#18924c}
+.help-btn{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:var(--field);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+.help-btn svg{width:22px;height:22px}
+.nav-top .help-btn{background:rgba(255,255,255,.12);color:#fff;width:44px;height:44px}
+.help-list{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.help-list button{min-height:54px;border:0;border-radius:14px;background:var(--field);color:var(--ink);font-weight:700;font-size:16px;text-align:left;padding:0 16px;cursor:pointer;display:flex;align-items:center;gap:12px}
+.help-list button small{display:block;font-weight:500;font-size:12.5px;color:var(--sub)}
+.help-list button.red{color:var(--red)}
+.help-list button.armed{background:var(--red);color:#fff}
+.help-list button.armed small{color:#fff}
+.order{position:fixed;z-index:30;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 10px);max-width:560px;margin:0 auto;background:#15171a;color:#fff;border-radius:24px;padding:16px;box-shadow:0 14px 40px rgba(0,0,0,.45);display:none}
+.order.show{display:block;animation:drop .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes drop{from{transform:translateY(-120%)}}
+.order-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:rgba(255,255,255,.65)}
+.order-h b{color:var(--taxi)}
+.order-eta{font-size:30px;font-weight:800;margin:6px 0 2px}
+.order-adr{font-size:16px;font-weight:600;line-height:1.35}
+.order-adr small{display:block;color:rgba(255,255,255,.6);font-weight:500;font-size:13.5px;margin-top:2px}
+.order-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden;margin:14px 0 12px}
+.order-bar i{display:block;height:100%;width:100%;background:var(--taxi);transform-origin:left;animation:shrink var(--od,15s) linear forwards}
+@keyframes shrink{to{transform:scaleX(0)}}
+.order-btns{display:flex;gap:8px}
+.order-btns button{height:54px;border:0;border-radius:16px;font-weight:800;font-size:17px;cursor:pointer}
+.order-no{flex:1;background:rgba(255,255,255,.12);color:#fff}
+.order-yes{flex:2;background:var(--taxi);color:var(--taxi-ink)}
 .pay-seg{display:flex;gap:8px;margin:12px 0 0}
 .pay-seg button{flex:1;height:52px;border:2px solid var(--line);border-radius:14px;background:var(--solid);color:var(--ink);font-weight:700;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
 .pay-seg button svg{width:20px;height:20px}
@@ -250,6 +288,7 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .prof-list .r2{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--sub);margin-top:2px}
 .prof-list .r2 span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .badge{flex:none;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--line);color:var(--ink)}
+.badge.m-offen{background:#ff3b3022;color:var(--red)}
 .badge.m-karte{background:#0a84ff22;color:var(--blue)}.badge.m-bar{background:#1fae5b22;color:#1fae5b}
 .end-sub{color:var(--sub);font-size:14px;margin:2px 0 4px}
 .storno{display:block;width:100%;margin-top:12px;border:0;background:none;color:var(--red);font-weight:700;font-size:14px;cursor:pointer;padding:8px;min-height:40px}
@@ -257,7 +296,7 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .nav-bot .mtr-x{margin-right:2px}
 #recentWrap{display:none!important}
 .result>.actions,.band,#note,#live,#navBtn,#bill .actions{display:none!important}
-#bill .pay-seg button{height:60px;font-size:17px}
+
 .del-btn{margin-top:10px;width:100%;height:42px;border:0;border-radius:12px;background:#ff3b3018;color:var(--red);font-weight:700;font-size:14px;cursor:pointer}
 .del-btn.armed{background:var(--red);color:#fff}
 .prof-det{display:none;margin-top:8px;font-size:13px;color:var(--sub)}
@@ -393,12 +432,12 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
   <div class="nav-ico" id="navIco"></div>
   <div class="nav-txt"><div class="nav-dist" id="navDist"></div><div class="nav-ins" id="navIns"></div></div>
   <button class="nav-mute" id="navMute" aria-label="Sprachansage"></button>
+  <button class="help-btn" data-help aria-label="Hilfe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.3-2.6 4M12 17.6v.1"/></svg></button>
 </div>
 <button class="round glass nav-center" id="navCenter" aria-label="Zentrieren">
   <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg>
 </button>
 <div class="nav-bot glass" id="navBot">
-  <button class="mtr-x" id="navCancel" aria-label="Fahrt stornieren">×</button>
   <div class="nav-eta"><b id="navEta">--:--</b><span id="navRest">Ankunft</span></div>
   <div class="nav-price" id="navPrice"></div>
   <button class="end-btn" id="navEnd">Beenden</button>
@@ -408,6 +447,8 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
   <div class="box">
     <h2>Einstellungen</h2>
     <p id="setVer">Taxi Preis Wien</p>
+    <label class="lbl2">Demo-Aufträge beim Öffnen</label>
+    <div class="seg" id="setDemo" style="margin-bottom:14px"><button data-v="on">An</button><button data-v="off">Aus</button></div>
     <label class="lbl2">Design</label>
     <div class="seg" id="setTheme" style="margin-bottom:14px">
       <button data-v="auto">System</button><button data-v="light">Hell</button><button data-v="dark">Dunkel</button>
@@ -425,7 +466,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 </div>
 
 <div class="mtr glass" id="meter">
-  <button class="mtr-x" id="mtrCancel" aria-label="Fahrt abbrechen">×</button>
+  <button class="help-btn" id="mtrCancel" data-help aria-label="Hilfe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.3-2.6 4M12 17.6v.1"/></svg></button>
   <div class="mtr-main"><small><i></i><span id="mtrTarif">Taxameter</span></small><div class="mtr-line"><b id="mtrPrice">€ 0,00</b><span class="mtr-add" id="mtrAdd"></span></div></div>
   <div class="mtr-tot" id="mtrTot"><small>Gesamt</small><b id="mtrTotV"></b></div>
   <button class="end-btn" id="mtrEnd">Beenden</button>
@@ -433,7 +474,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 
 <div class="dlg" id="bill">
   <div class="box">
-    <h2>Fahrt beendet</h2>
+    <div class="prof-head"><h2>Fahrt beendet</h2><button class="help-btn" data-help aria-label="Hilfe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.3-2.6 4M12 17.6v.1"/></svg></button></div>
     <div class="bill-price" id="billPrice">€ 0,00</div>
     <div class="bill-meta" id="billMeta"></div>
     <div class="mtr-opts">
@@ -441,15 +482,14 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
       <button class="tog" id="billPax">5+ Personen +2 €</button>
     </div>
     <div class="bill-rows" id="billRows"></div>
-    <div class="pay-seg" id="paySeg">
-      <button data-v="karte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg>Karte</button>
-      <button data-v="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>Bar</button>
+    <div class="pay2" id="paySeg">
+      <button data-v="karte" class="pay-card"><span class="pc-t">Kartenzahlung</span><span class="pc-marks"><i class="mk visa">VISA</i><i class="mk mc">Mastercard</i><i class="mk ap">Apple Pay</i><i class="mk gp">Google Pay</i></span></button>
+      <button data-v="bar" class="pay-cash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>Barzahlung</button>
     </div>
     <div class="actions">
       <button class="btn" id="billCopy">Kopieren</button>
       <button class="btn primary" id="billOk">Speichern</button>
     </div>
-    <button class="storno" data-storno>Fahrt stornieren (nicht speichern)</button>
   </div>
 </div>
 
@@ -462,8 +502,28 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
       <button data-v="karte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg>Karte</button>
       <button data-v="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>Bar</button>
     </div>
-    <button class="storno" data-storno>Fahrt stornieren (nicht speichern)</button>
   </div>
+</div>
+
+<div class="dlg" id="help">
+  <div class="box">
+    <div class="prof-head"><h2>Hilfe</h2><button class="prof-x" id="helpClose" aria-label="Schließen">×</button></div>
+    <p class="hint" style="margin:0 0 6px;white-space:normal">Problem mit der Fahrt?</p>
+    <div class="help-list">
+      <button id="hNoPay" class="red"><span>Fahrgast hat nicht gezahlt<small>Fahrt wird als „Nicht bezahlt“ gespeichert</small></span></button>
+      <button id="hStorno" class="red"><span>Fahrt stornieren<small>Nichts wird gespeichert</small></span></button>
+      <button id="hRestart"><span>Taxameter neu starten<small>Fehler beim Taxameter – von vorne beginnen</small></span></button>
+    </div>
+  </div>
+</div>
+
+<div class="order" id="order" role="dialog" aria-label="Neuer Auftrag">
+  <div class="order-h"><span><b>Neuer Auftrag</b> · Demo</span><span id="orderPrice"></span></div>
+  <div class="order-eta" id="orderEta">– Min. entfernt</div>
+  <div class="order-adr" id="orderPick">–<small id="orderPickSub"></small></div>
+  <div class="order-adr" style="margin-top:8px;color:rgba(255,255,255,.8)">→ <span id="orderDest">–</span></div>
+  <div class="order-bar"><i id="orderBar"></i></div>
+  <div class="order-btns"><button class="order-no" id="orderNo">Ablehnen</button><button class="order-yes" id="orderYes">Annehmen</button></div>
 </div>
 
 <div class="dlg" id="prof">
@@ -813,7 +873,7 @@ function locate(force){
     state.from={lat,lon,label:'Mein Standort',gps:true};
     $('from').value='Mein Standort';
     placeMarkers();
-    if(!state.to||force){centerVisible(lat,lon,16);if(state.to)skipFit=true}
+    setMsg('');if(!state.to||force){centerVisible(lat,lon,16);if(state.to)skipFit=true}
     route();
     try{const r=await reverse(lat,lon);if(r&&state.from&&state.from.gps){state.from.label=r.title;$('from').value=r.title}}catch(e){}
   },err=>{
@@ -1659,7 +1719,7 @@ function meterUI(on){
   document.body.classList.toggle('meter',on);
   keepAwake(on||NAV.on);
   if(on){
-    mFollow=true;mCancelArmed=false;$('mtrCancel').classList.remove('armed');$('mtrCancel').textContent='×';
+    mFollow=true;
     if(mWatch===null)mWatch=navigator.geolocation.watchPosition(mOnPos,()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
     if(!mTimer)mTimer=setInterval(()=>{mTickTime();mRender();mSave()},1000);
   }else{
@@ -1768,7 +1828,7 @@ $('billOk').addEventListener('click',finishBill);
 
 /* ---------- Fahrerprofil: Meine Fahrten ---------- */
 let profRange='day';
-const METHOD={karte:'Karte',bar:'Bar',vereinbart:'Vereinbart'};
+const METHOD={karte:'Karte',bar:'Bar',vereinbart:'Vereinbart',offen:'Nicht bezahlt'};
 function rangeStart(r){
   const d=new Date();d.setHours(0,0,0,0);
   if(r==='week'){const wd=(d.getDay()+6)%7;d.setDate(d.getDate()-wd)}
@@ -1780,9 +1840,10 @@ function renderProf(){
   const all=Array.isArray(store.data.trips)?store.data.trips:[];
   const from=rangeStart(profRange);
   const list=all.filter(t=>t.end>=from);
-  const sum=k=>list.filter(t=>!k||t.method===k).reduce((a,t)=>a+(+t.price||0),0);
+  const sum=k=>list.filter(t=>k?t.method===k:t.method!=='offen').reduce((a,t)=>a+(+t.price||0),0);
   $('psTotal').textContent=fmt(sum());
-  $('psCount').textContent=list.length+(list.length===1?' Fahrt':' Fahrten');
+  const op=list.filter(t=>t.method==='offen').length;
+  $('psCount').textContent=list.length+(list.length===1?' Fahrt':' Fahrten')+(op?' · '+op+' nicht bezahlt':'');
   $('psKm').textContent=kmTxt(list.reduce((a,t)=>a+(+t.km||0),0));
   $('psCard').textContent=fmt(sum('karte'));
   $('psCash').textContent=fmt(sum('bar'));
@@ -1833,11 +1894,7 @@ $('billCopy').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(txt);$('billCopy').textContent='Kopiert ✓'}catch(e){$('billCopy').textContent='Nicht möglich'}
   setTimeout(()=>{$('billCopy').textContent='Kopieren'},1800);
 });
-$('mtrCancel').addEventListener('click',()=>{
-  const b=$('mtrCancel');
-  if(!mCancelArmed){mCancelArmed=true;b.classList.add('armed');b.textContent='Abbrechen?';setTimeout(()=>{mCancelArmed=false;b.classList.remove('armed');b.textContent='×'},3000);return}
-  meterUI(false);M=null;mClear();updateLists();
-});
+
 // Mit Ziel: Fahrt starten = Navigation + Taxameter
 $('meterBtn').addEventListener('click',()=>startNav());
 // Tipp auf den Fahrpreis startet die Fahrt (Navigation + Taxameter)
@@ -1861,12 +1918,13 @@ function stornoTrip(keepDest){
   if(keepDest&&state.to){placeMarkers();route()}else resetAfterTrip();
   setMsg('');
 }
-$('navCancel').addEventListener('click',e=>armBtn(e.currentTarget,'Stornieren?','×',()=>stornoTrip(true)));
+
 document.querySelectorAll('[data-storno]').forEach(b=>b.addEventListener('click',()=>armBtn(b,'Wirklich stornieren?','Fahrt stornieren (nicht speichern)',()=>stornoTrip(false))));
 
 /* Android-Zurück-Taste: erst Fenster/Vorschläge schließen, dann Ziel zurücksetzen, erst dann App verlassen */
 window.__back=function(){
-  const closable=['set','prof','dlg','upd'];
+  if($('order').classList.contains('show')){hideOrder();return true}
+  const closable=['help','set','prof','dlg','upd'];
   for(const id of closable){if($(id).classList.contains('open')){$(id).classList.remove('open');return true}}
   if($('bill').classList.contains('open')||$('endDlg').classList.contains('open'))return true;
   if($('sugg').children.length){$('sugg').innerHTML='';if(document.activeElement)document.activeElement.blur();return true}
@@ -1923,6 +1981,100 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('pageshow',()=>startIdleWatch());
 
+/* ---------- Hilfe ---------- */
+function openHelp(){
+  const running=!!M&&!M.done;
+  $('hRestart').style.display=running?'':'none';
+  $('hNoPay').style.display=M?'':'none';
+  $('hStorno').style.display=M||NAV.on?'':'none';
+  ['hNoPay','hStorno','hRestart'].forEach(id=>{$(id).classList.remove('armed')});
+  $('help').classList.add('open');
+}
+document.querySelectorAll('[data-help]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();openHelp()}));
+$('helpClose').addEventListener('click',()=>$('help').classList.remove('open'));
+$('help').addEventListener('click',e=>{if(e.target===$('help'))$('help').classList.remove('open')});
+function armHelp(id,fn){
+  const b=$(id);
+  if(!b.classList.contains('armed')){b.classList.add('armed');setTimeout(()=>b.classList.remove('armed'),3000);return}
+  b.classList.remove('armed');$('help').classList.remove('open');fn();
+}
+$('hStorno').addEventListener('click',()=>armHelp('hStorno',()=>stornoTrip(false)));
+$('hNoPay').addEventListener('click',()=>armHelp('hNoPay',()=>{
+  if(!M)return;
+  if(!M.done){if(NAV.on)stopNav(true);meterUI(false);M.done=true;M.end=Date.now();mClear();lastBill=meterBill()}
+  if(!lastBill)lastBill=meterBill();
+  saveTrip(M,lastBill,lastBill.total,'offen');
+  ['bill','endDlg'].forEach(id=>$(id).classList.remove('open'));
+  M=null;resetAfterTrip();
+}));
+$('hRestart').addEventListener('click',()=>armHelp('hRestart',()=>{
+  if(!M||M.done)return;
+  const keep={agreed:M.agreed,nav:M.nav};const fr=M.from,fl=M.fromLabel;
+  M=mNew(keep);M.from=fr;M.fromLabel=fl;mSave(true);mRender();
+}));
+
+/* ---------- Demo-Auftrag beim Öffnen (wie bei einer Funkzentrale) ---------- */
+const DEMO_DEST=[
+  {label:'Wien Hauptbahnhof',lat:48.1853,lon:16.3760},{label:'Westbahnhof',lat:48.1966,lon:16.3375},
+  {label:'Stephansplatz',lat:48.2085,lon:16.3730},{label:'Praterstern',lat:48.2187,lon:16.3920},
+  {label:'Schloss Schönbrunn',lat:48.1849,lon:16.3122},{label:'AKH Wien',lat:48.2207,lon:16.3466},
+  {label:'Flughafen Wien/Schwechat',lat:48.1210,lon:16.5665,air:true},{label:'Donauzentrum',lat:48.2431,lon:16.4335}
+];
+let orderTimer=null,demoOrder=null,orderShownAt=0;
+function chime(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    const ac=chime.ac||(chime.ac=new AC());if(ac.state==='suspended')ac.resume();
+    const t0=ac.currentTime+0.02;
+    [[880,0],[1318.5,0.16],[1760,0.32]].forEach(([f,d])=>{
+      const o=ac.createOscillator(),g=ac.createGain();
+      o.type='sine';o.frequency.value=f;
+      g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(0.25,t0+d+0.02);g.gain.exponentialRampToValueAtTime(0.0008,t0+d+0.55);
+      o.connect(g).connect(ac.destination);o.start(t0+d);o.stop(t0+d+0.6);
+    });
+  }catch(e){}
+  try{if(navigator.vibrate)navigator.vibrate([60,60,60])}catch(e){}
+}
+function hideOrder(){$('order').classList.remove('show');clearTimeout(orderTimer);demoOrder=null}
+async function showDemoOrder(){
+  if(store.data.demo===false||!state.from||M||NAV.on||state.to||$('order').classList.contains('show'))return;
+  // Abholort: zufällig 1–3 km entfernt
+  const ang=Math.random()*Math.PI*2,dk=1+Math.random()*2;
+  const pick={lat:state.from.lat+Math.cos(ang)*dk/111,lon:state.from.lon+Math.sin(ang)*dk/(111*Math.cos(state.from.lat*Math.PI/180))};
+  const dest=DEMO_DEST[Math.floor(Math.random()*DEMO_DEST.length)];
+  let pl='Abholadresse',ps='';
+  try{const r=await reverse(pick.lat,pick.lon);if(r){pl=r.title;ps=r.sub||''}}catch(e){}
+  if(M||NAV.on||state.to)return;
+  const mins=Math.max(2,Math.round(dk*2.6+1));
+  demoOrder={pick:{...pick,label:pl,sub:ps},dest};
+  $('orderEta').textContent=mins+' Min. entfernt';
+  $('orderPick').firstChild.textContent=pl;
+  $('orderPickSub').textContent=(dk.toFixed(1).replace('.',','))+' km'+(ps?' · '+ps:'');
+  $('orderDest').textContent=dest.label;
+  $('orderPrice').textContent='';
+  const bar=$('orderBar');bar.style.animation='none';void bar.offsetWidth;bar.style.animation='';
+  $('order').style.setProperty('--od','15s');
+  $('order').classList.add('show');orderShownAt=Date.now();
+  chime();
+  clearTimeout(orderTimer);orderTimer=setTimeout(hideOrder,15000);
+}
+$('orderNo').addEventListener('click',hideOrder);
+$('orderYes').addEventListener('click',()=>{
+  if(!demoOrder)return hideOrder();
+  const o=demoOrder;hideOrder();
+  // Abholort und Ziel übernehmen – Preis antippen startet die Fahrt
+  state.from={lat:o.pick.lat,lon:o.pick.lon,label:o.pick.label,sub:o.pick.sub};
+  $('from').value=o.pick.label;
+  setPlace('to',{lat:o.dest.lat,lon:o.dest.lon,label:o.dest.air?AIRPORT.title:o.dest.label});
+});
+function scheduleDemo(){setTimeout(()=>{if(state.from)showDemoOrder();else setTimeout(showDemoOrder,4000)},3500)}
+let lastHidden=0;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')lastHidden=Date.now();else if(Date.now()-lastHidden>60000)scheduleDemo()});
+// Einstellung An/Aus
+function markDemo(){const v=store.data.demo===false?'off':'on';[...$('setDemo').children].forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
+$('setDemo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;store.data.demo=b.dataset.v==='on';store.save();markDemo()});
+$('brand').addEventListener('click',markDemo);
+
 /* X in den Adressfeldern: schnell löschen */
 document.querySelectorAll('.clr').forEach(b=>{
   b.addEventListener('mousedown',e=>e.preventDefault());
@@ -1937,6 +2089,7 @@ document.querySelectorAll('.clr').forEach(b=>{
 renderChips();renderRecent();updateLists();
 locate();
 startIdleWatch();
+scheduleDemo();
 setTimeout(()=>checkUpdate(false),2500);
 
 /* Offline-Cache fürs iPhone (nicht in der Android-App) */
