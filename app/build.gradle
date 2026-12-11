@@ -4,7 +4,7 @@ plugins {
 
 // Versionsnummer kommt vom GitHub-Build (Laufnummer), lokal = 1
 def vc = (project.findProperty('appVersionCode') ?: '1').toString().toInteger()
-def ksPass = System.getenv('KEYSTORE_PASSWORD') ?: ''
+def ksPass = (System.getenv('KS_PASS') ?: System.getenv('KEYSTORE_PASSWORD') ?: '').trim()
 
 android {
     namespace 'at.taxipreis.wien'

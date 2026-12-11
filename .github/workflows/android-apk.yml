@@ -32,14 +32,27 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Schlüssel und Passwort testen
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          PW="$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d ' \n\r\t')"
+          echo "::add-mask::$PW"
+          echo "KS_PASS=$PW" >> "$GITHUB_ENV"
+          if keytool -list -keystore app/release.keystore -storetype pkcs12 -storepass "$PW" -alias taxipreis > /dev/null 2> keytool.log; then
+            echo "Schlüssel ok"
+          else
+            cat keytool.log
+            echo "::error::Schlüssel oder Passwort stimmt nicht. Beide Secrets nochmal genau aus der Datei kopieren."
+            exit 1
+          fi
+
       - name: Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: APK bauen
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle assembleRelease -PappVersionCode=${{ github.run_number }} --no-daemon --stacktrace
 
       - name: APK umbenennen
