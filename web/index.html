@@ -18,8 +18,14 @@
 <style>
 :root{
   --bg:#f2f2f5;--card:rgba(255,255,255,.88);--solid:#fff;--ink:#111214;--sub:#6b6e76;--line:rgba(0,0,0,.08);
-  --field:#efeff2;--taxi:#ffc400;--taxi-ink:#1a1400;--blue:#0a84ff;--red:#ff3b30;
-  --shadow:0 4px 20px rgba(0,0,0,.12);
+  --field:#efeff2;--blue:#0a84ff;--red:#ff3b30;
+  --shadow:0 6px 24px rgba(0,0,0,.10);
+  /* ===== MARKE – hier Farben und Formen der ganzen App ändern ===== */
+  --taxi:#ffc400;          /* Hauptfarbe (Knöpfe, Preis, Auto) */
+  --taxi-ink:#1a1400;      /* Schrift auf der Hauptfarbe */
+  --route:#0a84ff;         /* Farbe der Route auf der Karte */
+  --r:16px;                /* Rundung der Knöpfe */
+  --btn-h:54px;            /* Höhe der großen Knöpfe */
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){
   --bg:#000;--card:rgba(28,28,31,.88);--solid:#1c1c1f;--ink:#f5f5f7;--sub:#9a9ca3;--line:rgba(255,255,255,.1);--field:#2a2a2e;
@@ -124,7 +130,7 @@ button{font-family:inherit}
 .price .meta{text-align:right;font-weight:600;font-size:14px;white-space:nowrap}
 .price .meta span{display:block}
 .actions{display:flex;gap:8px;margin-top:10px}
-.btn{flex:1;height:48px;border:0;border-radius:14px;background:var(--field);color:var(--ink);font-weight:600;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;white-space:nowrap}
+.btn{flex:1;height:48px;border:0;border-radius:calc(var(--r) - 2px);background:var(--field);color:var(--ink);font-weight:600;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;white-space:nowrap}
 .btn svg{width:18px;height:18px;flex:none}
 .btn.primary{background:var(--ink);color:var(--bg)}
 .btn.danger{background:var(--red);color:#fff}
@@ -178,7 +184,8 @@ details[open] summary::after{transform:rotate(-90deg)}
 
 /* Taxameter */
 .go-row{display:flex;gap:8px;margin-top:10px}
-.go-row .btn,.go-row .btn.go{flex:1;width:auto;margin-top:0;height:54px;border-radius:16px;font-size:16px;font-weight:700;gap:8px}
+.go-row .btn,.go-row .btn.go{flex:1;width:auto;margin-top:0;height:var(--btn-h);border-radius:var(--r);font-size:16px;font-weight:700;gap:8px;transition:transform .12s}
+.go-row .btn:active,.btn:active,.end-btn:active{transform:scale(.97)}
 .btn.meter{background:var(--taxi);color:var(--taxi-ink)}
 .btn.meter svg{width:20px;height:20px}
 .meter-free{width:100%;margin-top:12px;background:var(--field)}
@@ -193,7 +200,7 @@ body.meter:not(.nav) .mtr{display:flex}
 .mtr-main small i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--red);animation:pulse 1.4s infinite}
 @keyframes pulse{50%{opacity:.25}}
 .mtr-main b{display:block;font-size:30px;font-weight:800;line-height:1.1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
-.end-btn{flex:none;height:50px;padding:0 20px;border:0;border-radius:15px;font-size:16px;font-weight:800;cursor:pointer;background:var(--ink);color:var(--bg);white-space:nowrap}
+.end-btn{flex:none;height:50px;padding:0 20px;border:0;border-radius:calc(var(--r) - 1px);font-size:16px;font-weight:800;cursor:pointer;background:var(--ink);color:var(--bg);white-space:nowrap}
 .end-btn.pay{background:var(--taxi);color:var(--taxi-ink)}
 .mtr-opts{display:flex;gap:8px;margin:0 0 12px}
 .tog{flex:1;height:42px;border:0;border-radius:12px;background:var(--field);color:var(--sub);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap;padding:0 8px}
@@ -245,7 +252,7 @@ body.meter:not(.nav) .mtr{display:flex}
 .bill-rows .sum{font-weight:700}
 
 /* Navigation */
-.btn.go{width:100%;margin-top:10px;height:54px;border-radius:16px;background:var(--blue);color:#fff;font-size:17px;font-weight:700}
+.btn.go{width:100%;margin-top:10px;height:var(--btn-h);border-radius:var(--r);background:var(--ink);color:var(--bg);font-size:17px;font-weight:700}
 .btn.go svg{width:20px;height:20px}
 .nav-top,.nav-bot,.nav-center{display:none}
 body.nav .sheet,body.nav .top{display:none}
@@ -271,6 +278,9 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 .navme svg{width:36px;height:36px;display:block;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
 
 /* Kartenmarker */
+.car{width:44px;height:44px;transition:transform .5s cubic-bezier(.2,.8,.2,1);will-change:transform}
+.car svg{width:44px;height:44px;display:block;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+.pick{width:18px;height:18px;border-radius:50%;background:var(--route);border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 .me{width:20px;height:20px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 6px rgba(10,132,255,.25),0 2px 6px rgba(0,0,0,.3)}
 .goal{position:relative;width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#111214;border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.35)}
 .goal::after{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--taxi)}
@@ -666,7 +676,23 @@ function initBase(){
     setTimeout(()=>{if(!loaded&&gen===baseGen)rasterBase(gen)},12000);
   }catch(e){rasterBase(gen)}
 }
-const meIcon=L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[20,20],iconAnchor:[10,10]});
+// Taxi von oben – dreht sich in Fahrtrichtung
+const CAR_SVG='<svg viewBox="0 0 44 44"><rect x="13" y="5" width="18" height="34" rx="7.5" fill="var(--taxi)" stroke="var(--taxi-ink)" stroke-width="1.3"/>'+
+  '<path d="M15.2 14.2c2.6-2.2 11-2.2 13.6 0l-1.3 5h-11z" fill="#1d2733"/>'+
+  '<path d="M16.2 31.8l1-3.6h9.6l1 3.6c-2.4 1.5-9.2 1.5-11.6 0z" fill="#1d2733"/>'+
+  '<rect x="17" y="21" width="10" height="4.6" rx="1.2" fill="#15171a"/><rect x="18.4" y="22.6" width="7.2" height="1.4" rx=".7" fill="var(--taxi)"/>'+
+  '<rect x="10.6" y="15" width="3" height="2.2" rx="1.1" fill="var(--taxi-ink)"/><rect x="30.4" y="15" width="3" height="2.2" rx="1.1" fill="var(--taxi-ink)"/>'+
+  '<rect x="15.6" y="6.2" width="3.4" height="1.6" rx=".8" fill="#fff"/><rect x="25" y="6.2" width="3.4" height="1.6" rx=".8" fill="#fff"/></svg>';
+const carIcon=()=>L.divIcon({className:'',html:'<div class="car">'+CAR_SVG+'</div>',iconSize:[44,44],iconAnchor:[22,22]});
+const meIcon=carIcon();
+const pickIcon=L.divIcon({className:'',html:'<div class="pick"></div>',iconSize:[18,18],iconAnchor:[9,9]});
+let carHeading=0;
+function turnCar(marker,deg){
+  if(typeof deg==='number'&&isFinite(deg))carHeading=deg;
+  const el=marker&&marker.getElement&&marker.getElement();
+  if(el&&el.firstChild)el.firstChild.style.transform='rotate('+carHeading+'deg)';
+}
+const bearing=(a,b)=>{const k=Math.cos(a.lat*Math.PI/180);return (Math.atan2((b.lon-a.lon)*k,b.lat-a.lat)*180/Math.PI+360)%360};
 const goalIcon=L.divIcon({className:'',html:'<div class="goal"></div>',iconSize:[30,30],iconAnchor:[15,30]});
 let fromMarker=null,toMarker=null,routeLine=null,routeCasing=null,lastRoute=null;
 
@@ -679,7 +705,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 function placeMarkers(){
   if(fromMarker){map.removeLayer(fromMarker);fromMarker=null}
   if(toMarker){map.removeLayer(toMarker);toMarker=null}
-  if(state.from)fromMarker=L.marker([state.from.lat,state.from.lon],{icon:meIcon}).addTo(map);
+  if(state.from){fromMarker=L.marker([state.from.lat,state.from.lon],{icon:state.from.gps?carIcon():pickIcon,zIndexOffset:500}).addTo(map);if(state.from.gps)turnCar(fromMarker)}
   if(state.to)toMarker=L.marker([state.to.lat,state.to.lon],{icon:goalIcon}).addTo(map);
 }
 // Punkt in die Mitte des freien Kartenbereichs setzen (nicht hinter Kopfzeile oder Preiskarte)
@@ -718,6 +744,7 @@ function locate(force){
   setMsg('Standort wird gesucht…',false,true);
   navigator.geolocation.getCurrentPosition(async p=>{
     const lat=p.coords.latitude,lon=p.coords.longitude;
+    const hd=p.coords.heading;if(typeof hd==='number'&&isFinite(hd))carHeading=hd;
     state.from={lat,lon,label:'Mein Standort',gps:true};
     $('from').value='Mein Standort';
     placeMarkers();
@@ -979,7 +1006,7 @@ async function getRoute(a,b,withSteps){
 function drawRoute(ll,jams,w){
   const g=L.featureGroup();
   L.polyline(ll,{color:'#fff',weight:w+4,opacity:.95}).addTo(g);
-  L.polyline(ll,{color:'#0a84ff',weight:w,opacity:1}).addTo(g);
+  L.polyline(ll,{color:getComputedStyle(document.documentElement).getPropertyValue('--route').trim()||'#0a84ff',weight:w,opacity:1}).addTo(g);
   (jams||[]).forEach(j=>{
     if(!(j.e>j.s))return;
     const part=ll.slice(Math.max(0,j.s),Math.min(ll.length,j.e+1));
@@ -1371,10 +1398,10 @@ function onPos(pos){
     NAV.last={lat,lon,acc,speed};
     state.from={lat,lon,label:'Mein Standort',gps:true};
     if(!NAV.marker){
-      NAV.marker=L.marker([lat,lon],{icon:L.divIcon({className:'',html:'<div class="navme"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="#fff"/><path d="M18 7l8.5 20L18 22.3 9.5 27z" fill="#0a84ff"/></svg></div>',iconSize:[36,36],iconAnchor:[18,18]}),zIndexOffset:1000}).addTo(map);
+      NAV.marker=L.marker([lat,lon],{icon:carIcon(),zIndexOffset:1000}).addTo(map);
     }else NAV.marker.setLatLng([lat,lon]);
     const el=NAV.marker.getElement&&NAV.marker.getElement();
-    if(el&&el.firstChild)el.firstChild.style.transform='rotate('+NAV.heading+'deg)';
+    if(el&&el.firstChild){carHeading=NAV.heading;el.firstChild.style.transform='rotate('+NAV.heading+'deg)'}
     if(NAV.follow)map.setView([lat,lon],Math.max(map.getZoom(),16),{animate:true});
   }else{
     if(!NAV.last)return;
@@ -1513,7 +1540,8 @@ function mOnPos(pos){
   const c=pos.coords,now=Date.now(),here={lat:c.latitude,lon:c.longitude};
   const navOn=document.body.classList.contains('nav');
   if(!navOn){
-    if(!mMarker)mMarker=L.marker([here.lat,here.lon],{icon:meIcon,zIndexOffset:900}).addTo(map);else mMarker.setLatLng([here.lat,here.lon]);
+    if(!mMarker)mMarker=L.marker([here.lat,here.lon],{icon:carIcon(),zIndexOffset:900}).addTo(map);else mMarker.setLatLng([here.lat,here.lon]);
+    if(M.last&&distM(M.last,here)>6)turnCar(mMarker,bearing(M.last,here));else turnCar(mMarker);
     if(mFollow)centerVisible(here.lat,here.lon,Math.max(map.getZoom(),16));
   }
   if(!M.from){M.from=here;reverse(here.lat,here.lon).then(r=>{if(r&&M)M.fromLabel=r.title}).catch(()=>{})}
