@@ -145,6 +145,12 @@ details[open] summary::after{transform:rotate(-90deg)}
 .dlg .seg{margin-top:10px}
 .dlg .actions{margin-top:16px}
 
+/* Einstellungen */
+.lbl2{display:block;margin:4px 2px 8px;font-size:13px;font-weight:600;color:var(--sub)}
+.dlg p.hint{margin:8px 2px 0;font-size:13px;white-space:normal;color:var(--sub)}
+.dlg p.hint.ok{color:#1fae5b}.dlg p.hint.err{color:var(--red)}
+.dlg .actions.one .btn{flex:1}
+
 /* Update */
 .upd-ver{display:inline-block;margin:0 0 12px;padding:4px 10px;border-radius:999px;background:var(--taxi);color:var(--taxi-ink);font-weight:700;font-size:13px}
 .upd-notes{margin:0 0 4px;padding:12px 14px;border-radius:12px;background:var(--field);font-size:14px;line-height:1.45;white-space:pre-line;max-height:150px;overflow-y:auto;-webkit-user-select:text;user-select:text}
@@ -282,6 +288,21 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
   <div class="nav-eta"><b id="navEta">--:--</b><span id="navRest">Ankunft</span></div>
   <button class="round nav-mute" id="navMute" aria-label="Sprachansage"></button>
   <button class="btn danger nav-end" id="navEnd">Beenden</button>
+</div>
+
+<div class="dlg" id="set">
+  <div class="box">
+    <h2>Einstellungen</h2>
+    <p id="setVer">Taxi Preis Wien</p>
+    <label class="lbl2" for="setKey">TomTom-Schlüssel für Live-Verkehr</label>
+    <input id="setKey" placeholder="Schlüssel hier einfügen" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <p class="hint" id="setHint">Wird nur auf diesem Gerät gespeichert.</p>
+    <div class="actions one"><button class="btn" id="setUpd">Nach Updates suchen</button></div>
+    <div class="actions">
+      <button class="btn" id="setCancel">Schließen</button>
+      <button class="btn primary" id="setOk">Speichern</button>
+    </div>
+  </div>
 </div>
 
 <div class="dlg" id="upd">
@@ -491,10 +512,15 @@ map.on('click',async e=>{
 });
 
 /* ---------- Routing: TomTom mit Live-Verkehr, sonst OSRM ---------- */
-const TT_KEY=String(window.TOMTOM_KEY||'').trim();
+const cleanKey=k=>String(k||'').replace(/[^A-Za-z0-9_-]/g,'');
 const TT_PROXY=String(window.TT_PROXY||'').trim().replace(/\/+$/,'');
-const TT=!!(TT_PROXY||TT_KEY);
-if(TT)document.body.classList.add('has-tt');
+let TT_KEY='',TT=false;
+function refreshTT(){
+  TT_KEY=cleanKey(store.data.ttKey)||cleanKey(window.TOMTOM_KEY);
+  TT=!!(TT_PROXY||TT_KEY);
+  document.body.classList.toggle('has-tt',TT);
+}
+refreshTT();
 const TT_MAN={DEPART:['depart','straight'],STRAIGHT:['continue','straight'],FOLLOW:['continue','straight'],
   KEEP_RIGHT:['fork','slight right'],BEAR_RIGHT:['turn','slight right'],TURN_RIGHT:['turn','right'],SHARP_RIGHT:['turn','sharp right'],
   KEEP_LEFT:['fork','slight left'],BEAR_LEFT:['turn','slight left'],TURN_LEFT:['turn','left'],SHARP_LEFT:['turn','sharp left'],
@@ -772,7 +798,35 @@ window.__updProgress=p=>{$('updFill').style.width=Math.max(0,Math.min(100,p))+'%
 window.__updDone=()=>{updBusy=false;$('updFill').style.width='100%';$('updGo').disabled=false;$('updGo').textContent='Erneut installieren';updState('Installation geöffnet – bitte „Aktualisieren“ tippen.')};
 window.__updNeedPerm=()=>{updState('Bitte bei „Unbekannte Apps installieren“ diese App erlauben und zurückkehren.')};
 window.__updError=m=>{updBusy=false;$('updGo').disabled=false;$('updGo').textContent='Erneut versuchen';updState(m||'Update fehlgeschlagen.',true)};
-$('brand').addEventListener('click',()=>checkUpdate(true));
+/* Einstellungen (Tipp auf „Taxi Preis Wien“) */
+function setHint(t,cls){const h=$('setHint');h.textContent=t;h.className='hint'+(cls?' '+cls:'')}
+$('brand').addEventListener('click',()=>{
+  $('setVer').textContent=APP?'Version '+APP.versionName():'Web-App · aktualisiert sich automatisch';
+  $('setKey').value=store.data.ttKey||'';
+  setHint(TT?'Live-Verkehr ist aktiv.':'Wird nur auf diesem Gerät gespeichert.',TT?'ok':'');
+  $('set').classList.add('open');
+});
+$('setCancel').addEventListener('click',()=>$('set').classList.remove('open'));
+$('set').addEventListener('click',e=>{if(e.target===$('set'))$('set').classList.remove('open')});
+$('setUpd').addEventListener('click',()=>{$('set').classList.remove('open');checkUpdate(true)});
+$('setKey').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('setOk').click()}});
+$('setOk').addEventListener('click',async()=>{
+  const k=cleanKey($('setKey').value);
+  store.data.ttKey=k;store.save();refreshTT();
+  if(!k){setTraffic(false);setHint('Live-Verkehr ist aus.');if(state.to)route();return}
+  setHint('Schlüssel wird geprüft…');
+  const a=state.from||{lat:VIENNA[0],lon:VIENNA[1]};
+  try{
+    await ttRoute(a,{lat:a.lat+0.01,lon:a.lon+0.01});
+    setHint('Schlüssel funktioniert – Live-Verkehr ist an.','ok');
+    store.data.traffic=true;store.save();setTraffic(true);
+    if(state.to)route();
+    setTimeout(()=>$('set').classList.remove('open'),1200);
+  }catch(e){
+    const code=String(e&&e.message||'').replace(/\D/g,'');
+    setHint(code==='403'||code==='401'?'TomTom lehnt den Schlüssel ab – bitte prüfen.':'Prüfung fehlgeschlagen – Internet prüfen.','err');
+  }
+});
 
 /* ---------- Navigation ---------- */
 const NAV={on:false,watch:null,pts:[],cum:[],steps:[],stepAt:[],total:1,dur:0,pi:0,progress:0,off:0,busy:false,
