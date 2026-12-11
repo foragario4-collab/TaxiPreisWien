@@ -24,6 +24,13 @@ jobs:
       - name: Code holen
         uses: actions/checkout@v4
 
+      - name: Kartenbibliothek (Leaflet) holen
+        run: |
+          mkdir -p web/vendor
+          curl -fsSL --retry 3 https://unpkg.com/leaflet@1.9.4/dist/leaflet.js -o web/vendor/leaflet.js
+          curl -fsSL --retry 3 https://unpkg.com/leaflet@1.9.4/dist/leaflet.css -o web/vendor/leaflet.css
+          test -s web/vendor/leaflet.js && test -s web/vendor/leaflet.css
+
       - name: Pages vorbereiten
         uses: actions/configure-pages@v5
 

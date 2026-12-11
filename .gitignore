@@ -8,3 +8,4 @@ local.properties
 app/release.keystore
 *.keystore
 *.jks
+web/vendor/

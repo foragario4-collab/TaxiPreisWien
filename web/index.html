@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="vendor/leaflet.css">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -286,7 +286,8 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 
 <div class="toast glass" id="toast"><span id="toastTxt">Neue Version verfügbar</span><button id="toastBtn">Neu laden</button></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script>if(!window.L)document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">')</script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -357,7 +358,20 @@ function calcPrice(km,mins){
 /* ---------- Karte ---------- */
 const dark=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
 const map=L.map('map',{zoomControl:false,attributionControl:true}).setView(VIENNA,13);
-L.tileLayer(`https://{s}.basemaps.cartocdn.com/rastertiles/${dark?'dark_all':'voyager'}/{z}/{x}/{y}{r}.png`,{maxZoom:20,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+// Kartenquellen: CARTO (schön), bei Problemen automatisch OpenStreetMap
+const TILES=[
+  {url:`https://{s}.basemaps.cartocdn.com/${dark?'dark_all':'rastertiles/voyager'}/{z}/{x}/{y}{r}.png`,opt:{maxZoom:20,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}},
+  {url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',opt:{maxZoom:19,attribution:'© OpenStreetMap'}}
+];
+let tileIdx=0,tileErr=0,tileOk=0,tileLayer=null;
+function useTiles(i){
+  if(tileLayer)map.removeLayer(tileLayer);
+  tileIdx=i;tileErr=0;tileOk=0;
+  tileLayer=L.tileLayer(TILES[i].url,TILES[i].opt).addTo(map);
+  tileLayer.on('tileload',()=>{tileOk++});
+  tileLayer.on('tileerror',()=>{tileErr++;if(tileErr>=4&&tileOk===0&&tileIdx<TILES.length-1)useTiles(tileIdx+1)});
+}
+useTiles(0);
 const meIcon=L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[20,20],iconAnchor:[10,10]});
 const goalIcon=L.divIcon({className:'',html:'<div class="goal"></div>',iconSize:[30,30],iconAnchor:[15,30]});
 let fromMarker=null,toMarker=null,routeLine=null,routeCasing=null,lastRoute=null;

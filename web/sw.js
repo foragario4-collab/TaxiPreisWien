@@ -1,5 +1,5 @@
 // Offline-Cache für die App-Hülle. Karte, Suche und Route brauchen Internet.
-const CACHE = 'taxipreis-v3';
+const CACHE = 'taxipreis-v4';
 const SHELL = [
   './',
   './index.html',
@@ -7,8 +7,8 @@ const SHELL = [
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
-  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'
+  './vendor/leaflet.css',
+  './vendor/leaflet.js'
 ];
 
 self.addEventListener('install', e => {
@@ -28,7 +28,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // Live-Daten nie aus dem Cache
-  if (/nominatim|osrm|basemaps\.cartocdn/.test(url.hostname)) return;
+  if (/nominatim|osrm|basemaps\.cartocdn|tile\.openstreetmap|tomtom/.test(url.hostname)) return;
 
   // Seite selbst: zuerst Netz (für Updates), sonst Cache
   if (req.mode === 'navigate') {
