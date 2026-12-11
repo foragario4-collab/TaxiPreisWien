@@ -729,7 +729,9 @@ function calcPrice(r){
     rows.push(['Flughafen: Rückfahrt',T.flughafenRueckfahrt]);
     rows.push(['Flughafen: Ticket',T.flughafenTicket]);
   }
-  rows.push(['Fixpreis-Aufschlag (+20 %)',round20(meterPart*0.2)]);
+  // ohne Freunde-Modus +30 %, im Freunde-Modus wie bisher +20 % (dort kommt ×1,5/×2 dazu)
+  if(store.data.fun)rows.push(['Fixpreis-Aufschlag (+20 %)',round20(meterPart*0.2)]);
+  else rows.push(['Aufschlag (+30 %)',round20(meterPart*0.3)]);
   // Freunde-Modus: alles in Wien ×1,5, Fahrten raus und Flughafen ×2
   if(store.data.fun){const ff=(outside||toAirport)?2:1.5;rows.forEach(r=>{r[1]=f20(r[1]*ff)})}
   // Flughafen außerhalb Wiens: Preis frei vereinbar – +10 € (nicht im Freunde-Modus)
