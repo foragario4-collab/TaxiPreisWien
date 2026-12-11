@@ -1,5 +1,5 @@
 // Offline-Cache für die App-Hülle. Karte, Suche und Route brauchen Internet.
-const CACHE = 'taxipreis-v20';
+const CACHE = 'taxipreis-v21';
 const SHELL = [
   './',
   './index.html',
