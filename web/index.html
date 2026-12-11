@@ -261,9 +261,11 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .order-bar i{display:block;height:100%;width:100%;background:var(--taxi);transform-origin:left;animation:shrink var(--od,15s) linear forwards}
 @keyframes shrink{to{transform:scaleX(0)}}
 .order-btns{display:flex;gap:8px}
+.order-x{width:34px;height:34px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0;margin:-4px -4px 0 0}
+.order-x svg{width:16px;height:16px}
 .order-btns button{height:54px;border:0;border-radius:16px;font-weight:800;font-size:17px;cursor:pointer}
 .order-no{flex:1;background:rgba(255,255,255,.12);color:#fff}
-.order-yes{flex:2;background:var(--taxi);color:var(--taxi-ink)}
+.order-yes{flex:1;height:58px;background:var(--taxi);color:var(--taxi-ink);font-size:18px}
 .pay-seg{display:flex;gap:8px;margin:12px 0 0}
 .pay-seg button{flex:1;height:52px;border:2px solid var(--line);border-radius:14px;background:var(--solid);color:var(--ink);font-weight:700;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
 .pay-seg button svg{width:20px;height:20px}
@@ -518,12 +520,12 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 </div>
 
 <div class="order" id="order" role="dialog" aria-label="Neuer Auftrag">
-  <div class="order-h"><span><b>Neuer Auftrag</b> · Demo</span><span id="orderPrice"></span></div>
+  <div class="order-h"><span><b>Neuer Auftrag</b> · Demo</span><button class="order-x" id="orderNo" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="order-eta" id="orderEta">– Min. entfernt</div>
   <div class="order-adr" id="orderPick">–<small id="orderPickSub"></small></div>
   <div class="order-adr" style="margin-top:8px;color:rgba(255,255,255,.8)">→ <span id="orderDest">–</span></div>
   <div class="order-bar"><i id="orderBar"></i></div>
-  <div class="order-btns"><button class="order-no" id="orderNo">Ablehnen</button><button class="order-yes" id="orderYes">Annehmen</button></div>
+  <div class="order-btns"><button class="order-yes" id="orderYes">Annehmen</button></div>
 </div>
 
 <div class="dlg" id="prof">
@@ -2035,24 +2037,32 @@ function chime(){
   }catch(e){}
   try{if(navigator.vibrate)navigator.vibrate([60,60,60])}catch(e){}
 }
-function hideOrder(){$('order').classList.remove('show');clearTimeout(orderTimer);demoOrder=null}
+let nextOrderT=null;
+function queueNextOrder(){
+  clearTimeout(nextOrderT);
+  // nach dem Ende eines Auftrags 6–20 s Pause → mit 15 s Anzeige im Schnitt 2–3 pro Minute
+  nextOrderT=setTimeout(()=>{if(document.visibilityState==='visible')showDemoOrder();else queueNextOrder()},6000+Math.random()*14000);
+}
+function hideOrder(){const was=$('order').classList.contains('show');$('order').classList.remove('show');clearTimeout(orderTimer);demoOrder=null;if(was)queueNextOrder()}
 async function showDemoOrder(){
-  if(store.data.demo===false||!state.from||M||NAV.on||state.to||$('order').classList.contains('show'))return;
+  if(store.data.demo===false)return;
+  // nur wenn der Fahrer frei ist – sonst später nochmal probieren
+  if(!state.from||M||NAV.on||state.to||document.querySelector('.dlg.open')){queueNextOrder();return}
+  if($('order').classList.contains('show'))return;
   // Abholort: zufällig 1–3 km entfernt
   const ang=Math.random()*Math.PI*2,dk=1+Math.random()*2;
   const pick={lat:state.from.lat+Math.cos(ang)*dk/111,lon:state.from.lon+Math.sin(ang)*dk/(111*Math.cos(state.from.lat*Math.PI/180))};
   const dest=DEMO_DEST[Math.floor(Math.random()*DEMO_DEST.length)];
   let pl='Abholadresse',ps='';
   try{const r=await reverse(pick.lat,pick.lon);if(r){pl=r.title;ps=r.sub||''}}catch(e){}
-  if(M||NAV.on||state.to)return;
+  if(M||NAV.on||state.to){queueNextOrder();return}
   const mins=Math.max(2,Math.round(dk*2.6+1));
   demoOrder={pick:{...pick,label:pl,sub:ps},dest};
   $('orderEta').textContent=mins+' Min. entfernt';
   $('orderPick').firstChild.textContent=pl;
   $('orderPickSub').textContent=(dk.toFixed(1).replace('.',','))+' km'+(ps?' · '+ps:'');
   $('orderDest').textContent=dest.label;
-  $('orderPrice').textContent='';
-  const bar=$('orderBar');bar.style.animation='none';void bar.offsetWidth;bar.style.animation='';
+    const bar=$('orderBar');bar.style.animation='none';void bar.offsetWidth;bar.style.animation='';
   $('order').style.setProperty('--od','15s');
   $('order').classList.add('show');orderShownAt=Date.now();
   chime();
@@ -2072,7 +2082,7 @@ let lastHidden=0;
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')lastHidden=Date.now();else if(Date.now()-lastHidden>60000)scheduleDemo()});
 // Einstellung An/Aus
 function markDemo(){const v=store.data.demo===false?'off':'on';[...$('setDemo').children].forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
-$('setDemo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;store.data.demo=b.dataset.v==='on';store.save();markDemo()});
+$('setDemo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;store.data.demo=b.dataset.v==='on';store.save();markDemo();if(store.data.demo)queueNextOrder();else{clearTimeout(nextOrderT);$('order').classList.remove('show')}});
 $('brand').addEventListener('click',markDemo);
 
 /* X in den Adressfeldern: schnell löschen */
