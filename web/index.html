@@ -66,7 +66,11 @@ button{font-family:inherit}
 .route .d1{top:19px;background:var(--blue);box-shadow:0 0 0 3px rgba(10,132,255,.25)}
 .route .d2{bottom:19px;background:var(--ink);border-radius:2px}
 .route .ln{position:absolute;left:20px;top:34px;bottom:34px;width:2px;background:var(--line)}
-.route input{display:block;width:100%;height:48px;border:0;background:transparent;color:var(--ink);font:500 16px Inter,system-ui,sans-serif;outline:none;text-overflow:ellipsis;padding:0}
+.route input{display:block;width:100%;height:48px;border:0;background:transparent;color:var(--ink);font:500 16px Inter,system-ui,sans-serif;outline:none;text-overflow:ellipsis;padding:0 38px 0 0}
+.clr{position:absolute;right:54px;width:32px;height:32px;border:0;border-radius:50%;background:var(--line);color:var(--sub);display:grid;place-items:center;cursor:pointer;padding:0}
+.clr svg{width:14px;height:14px;display:block}
+.clr.c1{top:8px}.clr.c2{bottom:8px}
+.route input:placeholder-shown+.clr{display:none}
 .route input::placeholder{color:var(--sub)}
 .route hr{border:0;height:1px;background:var(--line);margin:0}
 .swap{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:var(--solid);color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0}
@@ -174,32 +178,31 @@ details[open] summary::after{transform:rotate(-90deg)}
 
 /* Taxameter */
 .go-row{display:flex;gap:8px;margin-top:10px}
-.go-row .btn{margin-top:0;height:54px;border-radius:16px;font-size:16px;font-weight:700}
+.go-row .btn,.go-row .btn.go{flex:1;width:auto;margin-top:0;height:54px;border-radius:16px;font-size:16px;font-weight:700;gap:8px}
 .btn.meter{background:var(--taxi);color:var(--taxi-ink)}
 .btn.meter svg{width:20px;height:20px}
 .meter-free{width:100%;margin-top:12px;background:var(--field)}
 .meter-free svg{width:18px;height:18px}
 body.meter .sheet,body.meter .top{display:none}
-.mtr{position:fixed;z-index:8;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 10px);max-width:560px;margin:0 auto;border-radius:26px;padding:16px 16px 14px;display:none}
-body.meter .mtr{display:block}
-.mtr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;color:var(--sub)}
-.mtr-live{display:flex;align-items:center;gap:8px}
-.mtr-live i{width:9px;height:9px;border-radius:50%;background:var(--red);animation:pulse 1.4s infinite}
+.mtr{position:fixed;z-index:8;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 10px);max-width:560px;margin:0 auto;border-radius:22px;padding:10px 10px 10px 10px;display:none;align-items:center;gap:10px}
+body.meter:not(.nav) .mtr{display:flex}
+.mtr-x{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:var(--field);color:var(--sub);display:grid;place-items:center;cursor:pointer;padding:0;font-size:20px;line-height:1}
+.mtr-x.armed{background:var(--red);color:#fff;font-size:12px;font-weight:700;width:auto;padding:0 12px;border-radius:20px}
+.mtr-main{flex:1}
+.mtr-main small{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtr-main small i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--red);animation:pulse 1.4s infinite}
 @keyframes pulse{50%{opacity:.25}}
-.mtr-zone{padding:4px 10px;border-radius:999px;background:var(--field);color:var(--ink);white-space:nowrap}
-.mtr-zone.out{background:var(--red);color:#fff}
-.mtr-price{margin:6px 0 10px;padding:14px 16px;border-radius:20px;background:#111214;color:var(--taxi);font-size:clamp(46px,15vw,64px);font-weight:800;line-height:1.05;letter-spacing:-.02em;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--line)}
-.mtr-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.mtr-stats div{background:var(--field);border-radius:14px;padding:10px 8px;text-align:center}
-.mtr-stats b{display:block;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-.mtr-stats span{display:block;font-size:12px;color:var(--sub);font-weight:600}
-.mtr-opts{display:flex;gap:8px;margin-top:10px}
-.tog{flex:1;height:44px;border:0;border-radius:12px;background:var(--field);color:var(--sub);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap;padding:0 8px}
+.mtr-main b{display:block;font-size:30px;font-weight:800;line-height:1.1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.end-btn{flex:none;height:50px;padding:0 20px;border:0;border-radius:15px;font-size:16px;font-weight:800;cursor:pointer;background:var(--ink);color:var(--bg);white-space:nowrap}
+.end-btn.pay{background:var(--taxi);color:var(--taxi-ink)}
+.mtr-opts{display:flex;gap:8px;margin:0 0 12px}
+.tog{flex:1;height:42px;border:0;border-radius:12px;background:var(--field);color:var(--sub);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap;padding:0 8px}
 .tog.on{background:var(--ink);color:var(--bg)}
-.mtr-btns{display:flex;gap:8px;margin-top:10px}
-.mtr-btns .pay{flex:2;height:56px;font-size:18px;font-weight:800;background:var(--taxi);color:var(--taxi-ink);border-radius:16px}
-.mtr-btns .stop{flex:1;height:56px;border-radius:16px}
-.mtr-gps{margin-top:8px;font-size:12.5px;color:var(--sub);text-align:center;min-height:16px}
+.nav-price{flex:none;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nav-price:empty{display:none}
+.nav-top .nav-mute{flex:none;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;border:0;display:grid;place-items:center;padding:0;cursor:pointer}
+.nav-top .nav-mute.off{color:rgba(255,255,255,.5)}
+.nav-top .nav-mute svg{width:22px;height:22px}
 .bill-price{font-size:46px;font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:4px 0 2px;font-variant-numeric:tabular-nums}
 .bill-meta{color:var(--sub);font-size:13.5px;margin-bottom:12px}
 .bill-rows{background:var(--field);border-radius:14px;padding:4px 14px;max-height:42vh;overflow-y:auto}
@@ -227,7 +230,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 .nav-ins{font-size:17px;font-weight:600;line-height:1.3;color:rgba(255,255,255,.86);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .nav-bot{position:fixed;z-index:8;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 10px);max-width:560px;margin:0 auto;align-items:center;gap:10px;padding:12px 12px 12px 18px;border-radius:22px}
 .nav-eta{flex:1}
-.nav-eta b{display:block;font-size:26px;font-weight:800;line-height:1.15;white-space:nowrap}
+.nav-eta b{display:block;font-size:22px;font-weight:800;line-height:1.15;white-space:nowrap}
 .nav-eta span{display:block;font-size:14px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nav-mute{flex:none;width:48px;height:48px;background:var(--field);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .nav-mute.off{color:var(--sub)}
@@ -258,9 +261,9 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
   <div class="grip"></div>
   <div class="route">
     <span class="dot d1"></span><span class="ln"></span><span class="dot d2"></span>
-    <input id="from" placeholder="Abholort" autocomplete="off" enterkeyhint="search" spellcheck="false">
+    <input id="from" placeholder="Abholort" autocomplete="off" enterkeyhint="search" spellcheck="false"><button class="clr c1" data-clr="from" aria-label="Abholort löschen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <hr>
-    <input id="to" placeholder="Wohin?" autocomplete="off" enterkeyhint="search" spellcheck="false">
+    <input id="to" placeholder="Wohin?" autocomplete="off" enterkeyhint="search" spellcheck="false"><button class="clr c2" data-clr="to" aria-label="Ziel löschen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <button class="swap" id="swap" aria-label="Start und Ziel tauschen">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>
     </button>
@@ -327,14 +330,15 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 <div class="nav-top" id="navTop">
   <div class="nav-ico" id="navIco"></div>
   <div class="nav-txt"><div class="nav-dist" id="navDist"></div><div class="nav-ins" id="navIns"></div></div>
+  <button class="nav-mute" id="navMute" aria-label="Sprachansage"></button>
 </div>
 <button class="round glass nav-center" id="navCenter" aria-label="Zentrieren">
   <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg>
 </button>
 <div class="nav-bot glass" id="navBot">
   <div class="nav-eta"><b id="navEta">--:--</b><span id="navRest">Ankunft</span></div>
-  <button class="round nav-mute" id="navMute" aria-label="Sprachansage"></button>
-  <button class="btn danger nav-end" id="navEnd">Beenden</button>
+  <div class="nav-price" id="navPrice"></div>
+  <button class="end-btn" id="navEnd">Beenden</button>
 </div>
 
 <div class="dlg" id="set">
@@ -358,22 +362,9 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 </div>
 
 <div class="mtr glass" id="meter">
-  <div class="mtr-head"><span class="mtr-live"><i></i><span id="mtrTarif">Taxameter · Tagtarif</span></span><span class="mtr-zone" id="mtrZone">Wien</span></div>
-  <div class="mtr-price" id="mtrPrice">€ 0,00</div>
-  <div class="mtr-stats">
-    <div><b id="mtrKm">0,0 km</b><span>Strecke</span></div>
-    <div><b id="mtrTime">0:00</b><span>Zeit</span></div>
-    <div><b id="mtrSpeed">0</b><span>km/h</span></div>
-  </div>
-  <div class="mtr-opts">
-    <button class="tog on" id="mtrOrdered">Bestellt +2 €</button>
-    <button class="tog" id="mtrPax">5+ Personen +2 €</button>
-  </div>
-  <div class="mtr-btns">
-    <button class="btn stop" id="mtrCancel">Abbrechen</button>
-    <button class="btn pay" id="mtrPay">Bezahlen</button>
-  </div>
-  <div class="mtr-gps" id="mtrGps"></div>
+  <button class="mtr-x" id="mtrCancel" aria-label="Fahrt abbrechen">×</button>
+  <div class="mtr-main"><small><i></i><span id="mtrTarif">Taxameter</span></small><b id="mtrPrice">€ 0,00</b></div>
+  <button class="end-btn" id="mtrEnd">Beenden</button>
 </div>
 
 <div class="dlg" id="bill">
@@ -381,6 +372,10 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
     <h2>Fahrt beendet</h2>
     <div class="bill-price" id="billPrice">€ 0,00</div>
     <div class="bill-meta" id="billMeta"></div>
+    <div class="mtr-opts">
+      <button class="tog" id="billOrdered">Bestellt +2 €</button>
+      <button class="tog" id="billPax">5+ Personen +2 €</button>
+    </div>
     <div class="bill-rows" id="billRows"></div>
     <div class="actions">
       <button class="btn" id="billCopy">Kopieren</button>
@@ -1350,7 +1345,7 @@ function arrive(){
   $('navDist').textContent='Angekommen';
   $('navIns').textContent=NAV.dest.label||'Ziel';
   $('navRest').textContent='Ziel erreicht';
-  $('navEnd').textContent='Fertig';
+  if(!M){$('navEnd').textContent='Fertig';$('navEnd').classList.remove('pay')}
   say('Sie haben Ihr Ziel erreicht');
   keepAwake(false);
 }
@@ -1369,6 +1364,9 @@ function startNav(){
   $('navIns').textContent='GPS wird gesucht…';
   $('navEta').textContent='--:--';$('navRest').textContent='Ankunft';
   muteIcon();keepAwake(true);
+  $('navPrice').textContent='';
+  // Taxameter läuft bei der Navigation mit
+  meterStart({agreed:lastRoute&&lastRoute.price,nav:true});
   if(state.from&&state.from.gps)map.setView([state.from.lat,state.from.lon],17);
   NAV.watch=navigator.geolocation.watchPosition(onPos,err=>{
     if(!NAV.on)return;
@@ -1376,17 +1374,18 @@ function startNav(){
     $('navIns').textContent=err.code===1?'Standortzugriff verweigert – bitte erlauben.':'Warte auf GPS-Signal…';
   },{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
 }
-function stopNav(){
+function stopNav(skipRoute){
   if(NAV.watch!==null){navigator.geolocation.clearWatch(NAV.watch);NAV.watch=null}
   NAV.on=false;NAV.arrived=false;hush();keepAwake(false);
   if(NAV.line){map.removeLayer(NAV.line);map.removeLayer(NAV.casing);NAV.line=NAV.casing=null}
   if(NAV.marker){map.removeLayer(NAV.marker);NAV.marker=null}
   NAV.pts=[];
   document.body.classList.remove('nav','free');
+  if(skipRoute)return;
   placeMarkers();route();
 }
 $('navBtn').addEventListener('click',startNav);
-$('navEnd').addEventListener('click',stopNav);
+$('navEnd').addEventListener('click',()=>{if(M)endTrip();else stopNav()});
 $('navMute').addEventListener('click',()=>{NAV.voice=!NAV.voice;store.data.voice=NAV.voice;store.save();muteIcon();if(!NAV.voice)hush();else say('Sprachansage an')});
 $('navCenter').addEventListener('click',()=>{NAV.follow=true;document.body.classList.remove('free');if(NAV.last)map.setView([NAV.last.lat,NAV.last.lon],17)});
 map.on('dragstart',()=>{if(NAV.on){NAV.follow=false;document.body.classList.add('free')}});
@@ -1394,22 +1393,24 @@ map.on('dragstart',()=>{if(NAV.on){NAV.follow=false;document.body.classList.add(
 /* ---------- Taxameter (live) ---------- */
 // Weg- und Zeittarif laufen gleichzeitig; Tag/Nacht wechselt automatisch; ab Stadtgrenze doppelt
 const MKEY='taxipreis.meter';
-let M=null,mWatch=null,mTimer=null,mMarker=null,mFollow=true,mCancelArmed=false,mSaveAt=0;
-function mNew(){
+let M=null,mWatch=null,mTimer=null,mMarker=null,mFollow=true,mCancelArmed=false,mSaveAt=0,lastBill=null;
+function mNew(o){
   const now=Date.now();
   return {on:true,start:now,tTick:now,grund:T[isNight(new Date(now))?'nacht':'tag'].grund,
     km:0,km1:0,km2:0,c1:0,c2:0,sec:0,cTime:0,outKm:0,outSec:0,outExtra:0,night:isNight(new Date(now)),
-    ordered:true,pax:state.pax>4,last:null,out:false,speed:0,from:null,fromLabel:'',dest:state.to?{...state.to}:null};
+    ordered:true,pax:state.pax>4,last:null,out:false,from:null,fromLabel:'',
+    agreed:(o&&o.agreed>0)?o.agreed:null,nav:!!(o&&o.nav),
+    destAirport:!!(state.to&&lastRoute&&lastRoute.toAirport),done:false};
 }
 function mSave(force){
-  if(!M)return;
+  if(!M||M.done)return;
   const n=Date.now();if(!force&&n-mSaveAt<4000)return;mSaveAt=n;
   try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}
 }
 function mClear(){try{localStorage.removeItem(MKEY)}catch(e){}}
 function mRates(){return T[isNight(new Date())?'nacht':'tag']}
 function mTickTime(){
-  if(!M)return;
+  if(!M||M.done)return;
   const n=Date.now(),dt=Math.max(0,Math.min(43200,(n-M.tTick)/1000));M.tTick=n;
   const t=mRates();if(isNight(new Date()))M.night=true;
   const c=dt/60*t.min;
@@ -1425,51 +1426,52 @@ function mAddDist(dkm,out){
   if(out){M.outKm+=dkm;M.outExtra+=c1+c2}
 }
 function mExtras(){return (M.ordered?T.zuschlagBestellung:0)+(M.pax?T.zuschlagPax:0)}
-// Taxameter zeigt den laufenden Betrag in 20-Cent-Schritten
-function mRunning(withDouble){return M.grund+Math.floor((M.c1+M.c2+M.cTime+(withDouble?M.outExtra:0))*5+1e-9)/5}
+// Laufender Preis wie am Taxameter (20-Cent-Schritte), inkl. Zuschläge
+function mLive(){
+  const air=M.destAirport;
+  const v=M.c1+M.c2+M.cTime+(air?0:M.outExtra);
+  return M.grund+Math.floor(v*5+1e-9)/5+mExtras()+(air?T.flughafenRueckfahrt+T.flughafenTicket:0);
+}
 function mRender(){
   if(!M)return;
-  $('mtrPrice').textContent=fmt(mRunning(true)+mExtras());
-  $('mtrKm').textContent=kmTxt(M.km);
-  const s=Math.floor(M.sec),h=Math.floor(s/3600),mm=Math.floor(s%3600/60),ss=s%60;
-  $('mtrTime').textContent=(h?h+':'+String(mm).padStart(2,'0'):mm)+':'+String(ss).padStart(2,'0');
-  $('mtrSpeed').textContent=Math.round(M.speed*3.6);
-  $('mtrTarif').textContent='Taxameter · '+(isNight(new Date())?'Nachttarif':'Tagtarif');
-  $('mtrZone').textContent=M.out?'Außerhalb Wien ×2':'Wien';
-  $('mtrZone').classList.toggle('out',M.out);
-  $('mtrOrdered').classList.toggle('on',M.ordered);
-  $('mtrPax').classList.toggle('on',M.pax);
+  const live=mLive(),txt=fmt(live);
+  $('mtrPrice').textContent=txt;
+  if(document.body.classList.contains('nav'))$('navPrice').textContent=txt;
+  $('mtrTarif').textContent=(isNight(new Date())?'Nachttarif':'Tagtarif')+(M.out?' · außerhalb Wien ×2':'')+(M.agreed?' · vereinbart '+fmt(M.agreed):'');
+  const pay=!(M.agreed&&live<=M.agreed+0.001);
+  ['mtrEnd','navEnd'].forEach(id=>{$(id).textContent=pay?'Bezahlen':'Beenden';$(id).classList.toggle('pay',pay)});
 }
 function mOnPos(pos){
-  if(!M)return;
+  if(!M||M.done)return;
   const c=pos.coords,now=Date.now(),here={lat:c.latitude,lon:c.longitude};
-  if(!mMarker)mMarker=L.marker([here.lat,here.lon],{icon:meIcon,zIndexOffset:900}).addTo(map);else mMarker.setLatLng([here.lat,here.lon]);
-  if(mFollow)centerVisible(here.lat,here.lon,Math.max(map.getZoom(),16));
+  const navOn=document.body.classList.contains('nav');
+  if(!navOn){
+    if(!mMarker)mMarker=L.marker([here.lat,here.lon],{icon:meIcon,zIndexOffset:900}).addTo(map);else mMarker.setLatLng([here.lat,here.lon]);
+    if(mFollow)centerVisible(here.lat,here.lon,Math.max(map.getZoom(),16));
+  }
   if(!M.from){M.from=here;reverse(here.lat,here.lon).then(r=>{if(r&&M)M.fromLabel=r.title}).catch(()=>{})}
   const acc=c.accuracy||50;
-  if(acc>60){$('mtrGps').textContent='GPS ungenau – Strecke wird kurz nicht gezählt';return}
-  $('mtrGps').textContent='';
+  if(acc>60)return;
   mTickTime();
   if(!M.last){M.last={...here,t:now};M.out=!inWien(here.lon,here.lat);mSave(true);mRender();return}
   const d=distM(M.last,here),dt=Math.max(0.5,(now-M.last.t)/1000);
-  M.speed=typeof c.speed==='number'&&c.speed>=0?c.speed:d/dt;
+  const sp=typeof c.speed==='number'&&c.speed>=0?c.speed:d/dt;
   // Stillstand / GPS-Zittern nicht als Strecke zählen
-  if(d<Math.max(5,acc*0.6)&&M.speed<1.2){M.last.t=now;mRender();return}
+  if(d<Math.max(5,acc*0.6)&&sp<1.2){M.last.t=now;mRender();return}
   // Unmögliche Sprünge verwerfen (über 200 km/h)
   if(d/dt>55){M.last={...here,t:now};mRender();return}
   const mid={lat:(M.last.lat+here.lat)/2,lon:(M.last.lon+here.lon)/2};
-  const out=!inWien(mid.lon,mid.lat);
-  mAddDist(d/1000,out);
+  mAddDist(d/1000,!inWien(mid.lon,mid.lat));
   M.out=!inWien(here.lon,here.lat);
   M.last={...here,t:now};
   mSave();mRender();
 }
 function meterUI(on){
   document.body.classList.toggle('meter',on);
-  keepAwake(on);
+  keepAwake(on||NAV.on);
   if(on){
-    mFollow=true;mCancelArmed=false;$('mtrCancel').textContent='Abbrechen';
-    if(mWatch===null)mWatch=navigator.geolocation.watchPosition(mOnPos,err=>{$('mtrGps').textContent=err.code===1?'Standortzugriff verweigert – Strecke kann nicht gemessen werden':'Warte auf GPS…'},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+    mFollow=true;mCancelArmed=false;$('mtrCancel').classList.remove('armed');$('mtrCancel').textContent='×';
+    if(mWatch===null)mWatch=navigator.geolocation.watchPosition(mOnPos,()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
     if(!mTimer)mTimer=setInterval(()=>{mTickTime();mRender();mSave()},1000);
   }else{
     if(mWatch!==null){navigator.geolocation.clearWatch(mWatch);mWatch=null}
@@ -1477,14 +1479,14 @@ function meterUI(on){
     if(mMarker){map.removeLayer(mMarker);mMarker=null}
   }
 }
-function meterStart(){
+function meterStart(o){
   if(!navigator.geolocation){setMsg('Standort wird nicht unterstützt.',true);return}
-  M=mNew();
+  M=mNew(o||{});
   if(state.from&&state.from.gps){M.from={lat:state.from.lat,lon:state.from.lon};M.fromLabel=state.from.label}
   mSave(true);meterUI(true);mRender();
 }
 function meterBill(){
-  if(!M)return;
+  if(!M)return null;
   mTickTime();
   const endPos=M.last||M.from;
   const atAirport=!!endPos&&(distM(endPos,AIRPORT)<2500||distM(endPos,{lat:48.1103,lon:16.5697})<2500);
@@ -1493,44 +1495,70 @@ function meterBill(){
   if(M.km1>0.005)rows.push([`Strecke bis 5 km (${kmTxt(M.km1)})`,M.c1,1]);
   if(M.km2>0.005)rows.push([`Strecke ab 5 km (${kmTxt(M.km2)})`,M.c2,1]);
   rows.push([`Zeit (${Math.max(1,Math.round(M.sec/60))} min)`,M.cTime,1]);
-  // Taxameter-Betrag in 20-Cent-Schritten wie am Gerät
-  const variable=M.c1+M.c2+M.cTime+(atAirport?0:M.outExtra);
-  const meterSum=M.grund+Math.floor(variable*5+1e-9)/5;
   if(!atAirport&&M.outExtra>0.005)rows.push([`Ab Stadtgrenze ×2 (${kmTxt(M.outKm)})`,M.outExtra,1]);
-  rows.push(['Taxameter',meterSum,0,'b']);
-  if(M.ordered)rows.push(['Bestellzuschlag (App/Funk)',T.zuschlagBestellung]);
-  if(M.pax)rows.push(['Mehr als 4 Fahrgäste',T.zuschlagPax]);
-  if(atAirport){rows.push(['Flughafen: Rückfahrt',T.flughafenRueckfahrt]);rows.push(['Flughafen: Ticket',T.flughafenTicket])}
-  // Endpreis = Taxameter-Anzeige (20-Cent-Schritte) + Zuschläge
+  const variable=M.c1+M.c2+M.cTime+(atAirport?0:M.outExtra);
+  rows.push(['Taxameter',M.grund+Math.floor(variable*5+1e-9)/5,0]);
+  if(M.ordered)rows.push(['Bestellzuschlag (App/Funk)',T.zuschlagBestellung,0]);
+  if(M.pax)rows.push(['Mehr als 4 Fahrgäste',T.zuschlagPax,0]);
+  if(atAirport){rows.push(['Flughafen: Rückfahrt',T.flughafenRueckfahrt,0]);rows.push(['Flughafen: Ticket',T.flughafenTicket,0])}
   const total=Math.round(rows.filter(r=>!r[2]).reduce((a,r)=>a+r[1],0)*100)/100;
-  const st=new Date(M.start),en=new Date();
+  const st=new Date(M.start),en=new Date(M.end||Date.now());
   const hm=d=>d.toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'});
-  const meta=`${st.toLocaleDateString('de-AT',{day:'numeric',month:'short'})} · ${hm(st)}–${hm(en)} · ${kmTxt(M.km)} · ${Math.max(1,Math.round(M.sec/60))} min`+(M.night?' · inkl. Nachttarif':'');
+  const meta=`${st.toLocaleDateString('de-AT',{day:'numeric',month:'short'})} · ${hm(st)}–${hm(en)} · ${kmTxt(M.km)} · ${Math.max(1,Math.round(M.sec/60))} min`+(M.night?' · inkl. Nachttarif':'')+(M.agreed?' · vereinbart '+fmt(M.agreed):'');
   return {rows,total,meta,atAirport,endPos};
 }
-let lastBill=null;
-$('mtrPay').addEventListener('click',()=>{
+function fillBill(){
   const b=meterBill();if(!b)return;
   lastBill=b;
   $('billPrice').textContent=fmt(b.total);
   $('billMeta').textContent=b.meta;
-  $('billRows').innerHTML=b.rows.map(r=>`<div class="${r[2]?'det':r[3]==='b'?'sum':''}"><span>${esc(r[0])}</span><span>${fmt(r[1])}</span></div>`).join('')+`<div class="tot"><span>Gesamt</span><span>${fmt(b.total)}</span></div>`;
-  meterUI(false);
-  $('bill').classList.add('open');
-  // Fahrt im Verlauf speichern
-  const f=M;
-  const save=toLabel=>{
-    store.data.history.unshift({meter:true,from:{lat:(f.from||b.endPos||{lat:0}).lat,lon:(f.from||b.endPos||{lon:0}).lon,label:f.fromLabel||'Start',sub:'',gps:false},
-      to:{lat:(b.endPos||f.from||{lat:0}).lat,lon:(b.endPos||f.from||{lon:0}).lon,label:toLabel||'Fahrtende',sub:'',gps:false},
-      km:+f.km.toFixed(2),price:b.total,t:Date.now()});
+  $('billOrdered').classList.toggle('on',M.ordered);
+  $('billPax').classList.toggle('on',M.pax);
+  $('billRows').innerHTML=b.rows.map(r=>`<div class="${r[2]?'det':r[0]==='Taxameter'?'sum':''}"><span>${esc(r[0])}</span><span>${fmt(r[1])}</span></div>`).join('')+`<div class="tot"><span>Gesamt</span><span>${fmt(b.total)}</span></div>`;
+}
+function saveTrip(f,b,price){
+  const p1=f.from||b.endPos,p2=b.endPos||f.from;
+  if(!p1||!p2)return;
+  const put=toLabel=>{
+    store.data.history.unshift({meter:true,from:{lat:p1.lat,lon:p1.lon,label:f.fromLabel||'Start',sub:'',gps:false},
+      to:{lat:p2.lat,lon:p2.lon,label:toLabel||'Fahrtende',sub:'',gps:false},km:+f.km.toFixed(2),price,t:Date.now()});
     store.data.history=store.data.history.slice(0,10);store.save();renderRecent();
   };
-  if(b.atAirport)save(AIRPORT.title);
-  else if(b.endPos)reverse(b.endPos.lat,b.endPos.lon).then(r=>save(r&&r.title)).catch(()=>save(''));
-  else save('');
-  M=null;mClear();
+  if(b.atAirport)put(AIRPORT.title);
+  else reverse(p2.lat,p2.lon).then(r=>put(r&&r.title)).catch(()=>put(''));
+}
+function resetAfterTrip(){
+  state.to=null;$('to').value='';
+  placeMarkers();clearRoute();updateLists();
+  if(state.from&&state.from.gps)centerVisible(state.from.lat,state.from.lon,15);
+}
+// „Beenden“ = vereinbarter Preis reicht; „Bezahlen“ = Taxameter liegt drüber (oder kein Preis vereinbart)
+function endTrip(){
+  if(!M)return;
+  mTickTime();
+  const live=mLive();
+  if(NAV.on)stopNav(true);
+  meterUI(false);
+  M.done=true;M.end=Date.now();mClear();
+  if(M.agreed&&live<=M.agreed+0.001){
+    const b=meterBill();
+    saveTrip(M,b,M.agreed);
+    const a=M.agreed;M=null;
+    resetAfterTrip();
+    setMsg('Fahrt beendet · vereinbarter Preis '+fmt(a));
+    return;
+  }
+  fillBill();
+  $('bill').classList.add('open');
+}
+$('mtrEnd').addEventListener('click',endTrip);
+$('billOrdered').addEventListener('click',()=>{if(!M)return;M.ordered=!M.ordered;fillBill()});
+$('billPax').addEventListener('click',()=>{if(!M)return;M.pax=!M.pax;fillBill()});
+$('billOk').addEventListener('click',()=>{
+  $('bill').classList.remove('open');
+  if(M&&lastBill)saveTrip(M,lastBill,lastBill.total);
+  M=null;resetAfterTrip();
 });
-$('billOk').addEventListener('click',()=>{$('bill').classList.remove('open');updateLists();if(state.from&&state.from.gps)centerVisible(state.from.lat,state.from.lon,15)});
 $('billCopy').addEventListener('click',async()=>{
   if(!lastBill)return;
   const txt='Taxi Wien – Fahrt\n'+lastBill.meta+'\n\n'+lastBill.rows.map(r=>(r[2]?'  ':'')+r[0]+': '+fmt(r[1])).join('\n')+'\n\nGesamt: '+fmt(lastBill.total);
@@ -1538,17 +1566,27 @@ $('billCopy').addEventListener('click',async()=>{
   setTimeout(()=>{$('billCopy').textContent='Kopieren'},1800);
 });
 $('mtrCancel').addEventListener('click',()=>{
-  if(!mCancelArmed){mCancelArmed=true;$('mtrCancel').textContent='Wirklich?';setTimeout(()=>{mCancelArmed=false;$('mtrCancel').textContent='Abbrechen'},3000);return}
+  const b=$('mtrCancel');
+  if(!mCancelArmed){mCancelArmed=true;b.classList.add('armed');b.textContent='Abbrechen?';setTimeout(()=>{mCancelArmed=false;b.classList.remove('armed');b.textContent='×'},3000);return}
   meterUI(false);M=null;mClear();updateLists();
 });
-$('mtrOrdered').addEventListener('click',()=>{if(!M)return;M.ordered=!M.ordered;mSave(true);mRender()});
-$('mtrPax').addEventListener('click',()=>{if(!M)return;M.pax=!M.pax;mSave(true);mRender()});
-$('meterBtn').addEventListener('click',meterStart);
-$('meterFree').addEventListener('click',meterStart);
+$('meterBtn').addEventListener('click',()=>meterStart({agreed:lastRoute&&lastRoute.price}));
+$('meterFree').addEventListener('click',()=>meterStart({}));
 map.on('dragstart',()=>{if(document.body.classList.contains('meter'))mFollow=false});
-map.on('click',()=>{if(document.body.classList.contains('meter')&&mMarker){mFollow=true;const p=mMarker.getLatLng();centerVisible(p.lat,p.lng,16)}});
-// Laufende Fahrt nach Neustart der App fortsetzen
-try{const sv=JSON.parse(localStorage.getItem(MKEY)||'null');if(sv&&sv.on&&Date.now()-sv.start<12*3600e3){M=sv;M.tTick=Math.min(Date.now(),M.tTick||Date.now());meterUI(true);mRender()}}catch(e){}
+map.on('click',()=>{if(document.body.classList.contains('meter')&&!document.body.classList.contains('nav')&&mMarker){mFollow=true;const p=mMarker.getLatLng();centerVisible(p.lat,p.lng,16)}});
+// Laufende Fahrt nach Neustart der App fortsetzen (ohne Navigation)
+try{const sv=JSON.parse(localStorage.getItem(MKEY)||'null');if(sv&&sv.on&&!sv.done&&Date.now()-sv.start<12*3600e3){M=sv;M.nav=false;M.tTick=Math.min(Date.now(),M.tTick||Date.now());meterUI(true);mRender()}}catch(e){}
+
+/* X in den Adressfeldern: schnell löschen */
+document.querySelectorAll('.clr').forEach(b=>{
+  b.addEventListener('mousedown',e=>e.preventDefault());
+  b.addEventListener('click',()=>{
+    const f=b.dataset.clr,inp=$(f);
+    inp.value='';state[f]=null;$('sugg').innerHTML='';
+    placeMarkers();clearRoute();
+    keepCaret=true;inp.focus();
+  });
+});
 
 renderChips();renderRecent();updateLists();
 locate();
