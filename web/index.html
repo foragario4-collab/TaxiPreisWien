@@ -1685,6 +1685,7 @@ function onPos(pos){
   if(ico!==NAV.lastIco){$('navIco').innerHTML=ico;NAV.lastIco=ico}
   $('navDist').textContent=fmtDist(dist);
   $('navIns').textContent=instr(st);
+  placeViewBtn();
   const sec=NAV.dur*(remain/NAV.total);
   $('navEta').textContent=new Date(Date.now()+sec*1000).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'});
   $('navRest').textContent=NAV.pickup?Math.max(1,Math.round(sec/60))+' min':'Ankunft · '+Math.max(1,Math.round(sec/60))+' min · '+kmTxt(remain/1000);
@@ -1723,6 +1724,12 @@ function navFollow(lat,lon){
     }catch(e){followTo(lat,lon,z)}
   }else{setHeadup(false);followTo(lat,lon,z)}
 }
+// Ansicht-Knopf immer knapp unter der Anzeige oben – egal wie hoch sie gerade ist
+function placeViewBtn(){
+  const r=$('navTop').getBoundingClientRect();
+  if(r.height)$('navView').style.top=Math.round(r.bottom+12)+'px';
+}
+if(window.ResizeObserver)new ResizeObserver(placeViewBtn).observe($('navTop'));
 function viewIcon(){
   $('navView').innerHTML=navView()==='head'
     ?'<svg viewBox="0 0 24 24" fill="#0a84ff"><path d="M12 2 5 21l7-4 7 4z"/></svg>'
