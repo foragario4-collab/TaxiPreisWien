@@ -2151,9 +2151,34 @@ $('paySeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 // Karte: Animation „Karte ans Gerät halten“ → Fahrer bestätigt, wenn das Kartengerät die Zahlung zeigt
 // Bar: Währung wischen (€, $, £ …), Betrag umgerechnet → „Betrag kassiert“ → „Fahrt abgeschlossen“ mit Haken
 const CUR=[
-  {c:'EUR',s:'€',f:'🇪🇺',n:'Euro'},{c:'USD',s:'$',f:'🇺🇸',n:'US-Dollar'},{c:'GBP',s:'£',f:'🇬🇧',n:'Britisches Pfund'},{c:'CHF',s:'CHF',f:'🇨🇭',n:'Schweizer Franken',sm:1},
-  {c:'HUF',s:'Ft',f:'🇭🇺',n:'Ungarischer Forint',sm:1},{c:'CZK',s:'Kč',f:'🇨🇿',n:'Tschechische Krone',sm:1},{c:'PLN',s:'zł',f:'🇵🇱',n:'Polnischer Złoty',sm:1}];
-const RATE_FB={USD:1.05,GBP:0.83,CHF:0.94,HUF:410,CZK:25.2,PLN:4.27};
+  {c:'EUR',s:'€',f:'🇪🇺',n:'Euro'},
+  {c:'USD',s:'$',f:'🇺🇸',n:'US-Dollar'},
+  {c:'GBP',s:'£',f:'🇬🇧',n:'Britisches Pfund'},
+  {c:'GBP',s:'£',f:'🏴\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}',n:'Pfund · Wales'},
+  {c:'GBP',s:'£',f:'🏴\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}',n:'Pfund · Schottland'},
+  {c:'GBP',s:'£',f:'🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}',n:'Pfund · England'},
+  {c:'CHF',s:'CHF',f:'🇨🇭',n:'Schweizer Franken',sm:1},
+  {c:'CNY',s:'¥',f:'🇨🇳',n:'Chinesischer Yuan'},
+  {c:'JPY',s:'¥',f:'🇯🇵',n:'Japanischer Yen'},
+  {c:'KRW',s:'₩',f:'🇰🇷',n:'Südkoreanischer Won'},
+  {c:'INR',s:'₹',f:'🇮🇳',n:'Indische Rupie'},
+  {c:'AED',s:'AED',f:'🇦🇪',n:'VAE-Dirham',sm:1},
+  {c:'SAR',s:'SAR',f:'🇸🇦',n:'Saudi-Riyal',sm:1},
+  {c:'TRY',s:'₺',f:'🇹🇷',n:'Türkische Lira'},
+  {c:'CAD',s:'C$',f:'🇨🇦',n:'Kanadischer Dollar',sm:1},
+  {c:'AUD',s:'A$',f:'🇦🇺',n:'Australischer Dollar',sm:1},
+  {c:'SEK',s:'kr',f:'🇸🇪',n:'Schwedische Krone',sm:1},
+  {c:'NOK',s:'kr',f:'🇳🇴',n:'Norwegische Krone',sm:1},
+  {c:'DKK',s:'kr',f:'🇩🇰',n:'Dänische Krone',sm:1},
+  {c:'PLN',s:'zł',f:'🇵🇱',n:'Polnischer Złoty',sm:1},
+  {c:'CZK',s:'Kč',f:'🇨🇿',n:'Tschechische Krone',sm:1},
+  {c:'HUF',s:'Ft',f:'🇭🇺',n:'Ungarischer Forint',sm:1},
+  {c:'RON',s:'lei',f:'🇷🇴',n:'Rumänischer Leu',sm:1},
+  {c:'BAM',s:'KM',f:'🇧🇦',n:'Konvertible Mark',sm:1},
+  {c:'RSD',s:'din',f:'🇷🇸',n:'Serbischer Dinar',sm:1}];
+// Ersatzkurse ohne Internet (ungefähr); BAM ist fest an den Euro gebunden, AED/SAR fest an den Dollar
+const RATE_FB={USD:1.05,GBP:0.83,CHF:0.94,CNY:7.6,JPY:160,KRW:1500,INR:89,AED:3.86,SAR:3.94,TRY:37,CAD:1.48,AUD:1.62,SEK:11.5,NOK:11.7,DKK:7.46,PLN:4.27,CZK:25.2,HUF:410,RON:4.97,BAM:1.95583,RSD:117.2};
+const PEG={AED:['USD',3.6725],SAR:['USD',3.75]};
 let rates=null,ratesDate='',ratesLive=false,curIdx=0;
 try{const r=JSON.parse(localStorage.getItem('taxipreis.rates')||'null');if(r&&r.rates){rates=r.rates;ratesDate=r.date;ratesLive=true}}catch(e){}
 async function loadRates(){
@@ -2162,11 +2187,17 @@ async function loadRates(){
       try{localStorage.setItem('taxipreis.rates',JSON.stringify({rates,date:ratesDate}))}catch(e){};return}}catch(e){}
   }
 }
-function curAmount(eur,c){if(c==='EUR')return eur;const r=(rates&&rates[c])||RATE_FB[c];return eur*r}
+function rateOf(c){
+  if(c==='BAM')return {r:1.95583,live:true,fixed:true};
+  if(PEG[c]&&rates&&rates[PEG[c][0]])return {r:rates[PEG[c][0]]*PEG[c][1],live:ratesLive};
+  if(rates&&rates[c])return {r:rates[c],live:ratesLive};
+  return {r:RATE_FB[c],live:false};
+}
+function curAmount(eur,c){return c==='EUR'?eur:eur*rateOf(c).r}
 function fmtCur(v,cur){
-  const whole=cur.c==='HUF'||cur.c==='CZK';
+  const whole=['HUF','CZK','JPY','KRW','RSD'].includes(cur.c);
   const n=v.toLocaleString('de-AT',{minimumFractionDigits:whole?0:2,maximumFractionDigits:whole?0:2});
-  return cur.c==='EUR'?'€ '+n:cur.c==='USD'?'$ '+n:cur.c==='GBP'?'£ '+n:n+' '+cur.s;
+  return ['€','$','£','¥','₩','₹','₺','C$','A$'].includes(cur.s)?cur.s+' '+n:n+' '+cur.s;
 }
 // Endloser Kreis: die Liste liegt dreimal hintereinander, nach jedem Wischen springt sie unsichtbar zurück in die Mitte
 let curV=0;
@@ -2190,8 +2221,8 @@ function showCur(i,anim,virt){
   $('curName').textContent=k.n;
   $('pfAmt2').textContent=(k.c==='EUR'?'':'≈ ')+fmtCur(curAmount(eur,k.c),k);fitText($('pfAmt2'));
   if(k.c==='EUR')$('curRate').textContent='Zum Wechseln nach links oder rechts wischen';
-  else{const r=(rates&&rates[k.c])||RATE_FB[k.c];
-    $('curRate').textContent='1 € = '+r.toLocaleString('de-AT',{maximumFractionDigits:4})+' '+k.s+(ratesLive&&rates&&rates[k.c]?' · EZB-Kurs'+(ratesDate?' vom '+ratesDate.split('-').reverse().join('.'):''):' · ungefährer Kurs')}
+  else{const q=rateOf(k.c);
+    $('curRate').textContent='1 € = '+q.r.toLocaleString('de-AT',{maximumFractionDigits:4})+' '+k.c+(q.fixed?' · fester Kurs':q.live?' · EZB-Kurs'+(ratesDate?' vom '+ratesDate.split('-').reverse().join('.'):''):' · ungefährer Kurs')}
 }
 buildCur();
 (function(){ // Wischen
