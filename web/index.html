@@ -51,6 +51,7 @@ button{font-family:inherit}
 .brand img{width:28px;height:28px;border-radius:8px;display:block}
 .round{pointer-events:auto;width:48px;height:48px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:var(--blue);padding:0}
 .round svg{width:22px;height:22px;display:block}
+.menu-btn{color:var(--ink)}
 .tools{display:flex;flex-direction:column;gap:10px}
 .base-dark{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88)}
 .sugg li .grow{flex:1}
@@ -294,6 +295,13 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 #profRange,#profName,.prof-sum,.prof-head{flex:none}
 .prof-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .prof-head h2{margin:0}
+#prof{padding-left:0;padding-right:0;padding-bottom:var(--kb,0px)}
+.menu-box{max-width:520px!important;border-radius:24px 24px 0 0!important;height:56vh;max-height:none!important;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;transition:height .32s cubic-bezier(.2,.8,.2,1);padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}
+.menu-box.full{height:calc(var(--vvh,100vh) - env(safe-area-inset-top) - 24px)}
+.menu-box::before{content:"";display:block;width:38px;height:5px;border-radius:3px;background:var(--line);margin:-8px auto 12px}
+.menu-box .prof-list{overflow:visible;flex:none;min-height:0}
+.menu-set{margin-top:26px;padding-top:20px;border-top:1px solid var(--line)}
+.menu-set h2{margin-bottom:4px}
 .prof-x{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:var(--field);color:var(--ink);font-size:20px;cursor:pointer;padding:0;line-height:1}
 .prof-sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
 .prof-sum div{background:var(--field);border-radius:14px;padding:10px 12px}
@@ -376,7 +384,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 <div id="map"></div>
 
 <div class="top">
-  <button class="brand glass" id="brand" aria-label="App-Info und Updates"><img src="icons/icon-192.png" alt="">Taxi Preis Wien</button>
+  <button class="round glass menu-btn" id="brand" aria-label="Menü"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <div class="tools">
     <button class="round glass" id="locate" aria-label="Mein Standort">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg>
@@ -463,31 +471,6 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
   <button class="end-btn" id="navEnd">Beenden</button>
 </div>
 
-<div class="dlg" id="set">
-  <div class="box">
-    <h2>Einstellungen</h2>
-    <p id="setVer">Taxi Preis Wien</p>
-    <label class="lbl2">Demo-Aufträge beim Öffnen</label>
-    <div class="seg" id="setDemo" style="margin-bottom:14px"><button data-v="on">An</button><button data-v="off">Aus</button></div>
-    <label class="lbl2">Preis-Modus</label>
-    <div class="seg" id="setFun" style="margin-bottom:6px"><button data-v="freunde">Exklusiv</button><button data-v="aus">Premium</button><button data-v="gesetz">Eco</button></div>
-    <p class="note" id="funNote" style="margin:0 0 14px;white-space:normal;overflow:visible;font-size:13px;line-height:1.4"></p>
-    <label class="lbl2">Design</label>
-    <div class="seg" id="setTheme" style="margin-bottom:14px">
-      <button data-v="auto">System</button><button data-v="light">Hell</button><button data-v="dark">Dunkel</button>
-    </div>
-    <label class="lbl2" for="setKey">TomTom-Schlüssel für Live-Verkehr</label>
-    <input id="setKey" placeholder="Schlüssel hier einfügen" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <p class="hint" id="setHint">Wird nur auf diesem Gerät gespeichert.</p>
-    <div class="actions one"><button class="btn" id="setUpd">Nach Updates suchen</button></div>
-    <p class="hint" style="margin-top:12px;font-size:12px">Kartendaten © OpenStreetMap-Mitwirkende · Karte © OpenFreeMap, OpenMapTiles · Suche: Photon (komoot) · Routen: OSRM · Karte und Verkehr © TomTom</p>
-    <div class="actions">
-      <button class="btn" id="setCancel">Schließen</button>
-      <button class="btn primary" id="setOk">Speichern</button>
-    </div>
-  </div>
-</div>
-
 <div class="mtr glass" id="meter">
   <button class="help-btn" id="mtrCancel" data-help aria-label="Hilfe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.3-2.6 4M12 17.6v.1"/></svg></button>
   <div class="mtr-main"><small><i></i><span id="mtrTarif">Taxameter</span></small><div class="mtr-line"><b id="mtrPrice">€ 0,00</b><span class="mtr-add" id="mtrAdd"></span></div></div>
@@ -555,7 +538,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 </div>
 
 <div class="dlg" id="prof">
-  <div class="box tall">
+  <div class="box menu-box" id="menuBox">
     <div class="prof-head"><h2>Meine Fahrten</h2><button class="prof-x" id="profClose" aria-label="Schließen">×</button></div>
     <input id="profName" placeholder="Name des Fahrers" maxlength="40" autocomplete="off">
     <div class="seg" id="profRange" style="margin-top:10px">
@@ -568,6 +551,25 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
       <div><b id="psCash">€ 0,00</b><span>Bar</span></div>
     </div>
     <ul class="prof-list" id="profList"></ul>
+    <section class="menu-set" id="setSec">
+      <h2>Einstellungen</h2>
+    <p id="setVer">Taxi Preis Wien</p>
+    <label class="lbl2">Demo-Aufträge beim Öffnen</label>
+    <div class="seg" id="setDemo" style="margin-bottom:14px"><button data-v="on">An</button><button data-v="off">Aus</button></div>
+    <label class="lbl2">Preis-Modus</label>
+    <div class="seg" id="setFun" style="margin-bottom:6px"><button data-v="freunde">Exklusiv</button><button data-v="aus">Premium</button><button data-v="gesetz">Eco</button></div>
+    <p class="note" id="funNote" style="margin:0 0 14px;white-space:normal;overflow:visible;font-size:13px;line-height:1.4"></p>
+    <label class="lbl2">Design</label>
+    <div class="seg" id="setTheme" style="margin-bottom:14px">
+      <button data-v="auto">System</button><button data-v="light">Hell</button><button data-v="dark">Dunkel</button>
+    </div>
+    <label class="lbl2" for="setKey">TomTom-Schlüssel für Live-Verkehr</label>
+    <input id="setKey" placeholder="Schlüssel hier einfügen" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <p class="hint" id="setHint">Wird nur auf diesem Gerät gespeichert.</p>
+    <div class="actions"><button class="btn primary" id="setOk">Schlüssel speichern</button></div>
+    <div class="actions one"><button class="btn" id="setUpd">Nach Updates suchen</button></div>
+    <p class="hint" style="margin-top:12px;font-size:12px">Kartendaten © OpenStreetMap-Mitwirkende · Karte © OpenFreeMap, OpenMapTiles · Suche: Photon (komoot) · Routen: OSRM · Karte und Verkehr © TomTom</p>
+    </section>
   </div>
 </div>
 
@@ -1433,22 +1435,19 @@ window.__updNeedPerm=()=>{updState('Bitte bei „Unbekannte Apps installieren“
 window.__updError=m=>{updBusy=false;$('updGo').disabled=false;$('updGo').textContent='Erneut versuchen';updState(m||'Update fehlgeschlagen.',true)};
 /* Einstellungen (Tipp auf „Taxi Preis Wien“) */
 function setHint(t,cls){const h=$('setHint');h.textContent=t;h.className='hint'+(cls?' '+cls:'')}
-$('brand').addEventListener('click',()=>{
+function fillSettings(){
   $('setVer').textContent=APP?'Version '+APP.versionName():'Web-App · aktualisiert sich automatisch';
   $('setKey').value=store.data.ttKey||'';
   markTheme();
   setHint(TT?'Live-Verkehr ist aktiv.':'Wird nur auf diesem Gerät gespeichert.',TT?'ok':'');
-  $('set').classList.add('open');
-});
+}
 function markTheme(){const t=store.data.theme||'auto';[...$('setTheme').children].forEach(b=>b.classList.toggle('on',b.dataset.v===t))}
 $('setTheme').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;store.data.theme=b.dataset.v;store.save();markTheme();applyTheme(false)});
-$('setCancel').addEventListener('click',()=>$('set').classList.remove('open'));
-$('set').addEventListener('click',e=>{if(e.target===$('set'))$('set').classList.remove('open')});
-$('setUpd').addEventListener('click',()=>{$('set').classList.remove('open');checkUpdate(true)});
+$('setUpd').addEventListener('click',()=>{$('prof').classList.remove('open');checkUpdate(true)});
 $('setKey').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('setOk').click()}});
 $('setOk').addEventListener('click',async()=>{
   const k=cleanKey($('setKey').value);
-  if(k===(store.data.ttKey||'')&&k){setHint('Gespeichert.','ok');setTimeout(()=>$('set').classList.remove('open'),700);return}
+  if(k===(store.data.ttKey||'')&&k){setHint('Gespeichert.','ok');$('setKey').blur();return}
   store.data.ttKey=k;store.save();refreshTT();initBase();
   if(!k){setHint('Live-Verkehr ist aus.');if(state.to)route();return}
   setHint('Schlüssel wird geprüft…');
@@ -1458,7 +1457,7 @@ $('setOk').addEventListener('click',async()=>{
     setHint('Schlüssel funktioniert – Live-Verkehr ist an.','ok');
 
     if(state.to)route();
-    setTimeout(()=>$('set').classList.remove('open'),1200);
+    $('setKey').blur();
   }catch(e){
     const code=String(e&&e.message||'').replace(/\D/g,'');
     setHint(code==='403'||code==='401'?'TomTom lehnt den Schlüssel ab – bitte prüfen.':'Prüfung fehlgeschlagen – Internet prüfen.','err');
@@ -1948,11 +1947,18 @@ function renderProf(){
   });
   $('profList').innerHTML=html;
 }
-$('profBtn').addEventListener('click',()=>{
+function openMenu(){
   $('profName').value=store.data.driver||'';
   [...$('profRange').children].forEach(b=>b.classList.toggle('on',b.dataset.v===profRange));
-  renderProf();$('prof').classList.add('open');
-});
+  renderProf();fillSettings();markFun();markDemo();
+  const mb=$('menuBox');mb.classList.remove('full');mb.scrollTop=0;
+  $('prof').classList.add('open');
+}
+$('profBtn').addEventListener('click',openMenu);
+$('brand').addEventListener('click',openMenu);
+// halb offen – sobald man nach unten scrollt, geht das Menü ganz auf
+$('menuBox').addEventListener('scroll',()=>{if($('menuBox').scrollTop>6)$('menuBox').classList.add('full')},{passive:true});
+$('setKey').addEventListener('focus',()=>$('menuBox').classList.add('full'));
 $('profClose').addEventListener('click',()=>$('prof').classList.remove('open'));
 $('prof').addEventListener('click',e=>{if(e.target===$('prof'))$('prof').classList.remove('open')});
 $('profRange').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;profRange=b.dataset.v;[...$('profRange').children].forEach(x=>x.classList.toggle('on',x===b));renderProf()});
@@ -2033,7 +2039,7 @@ document.querySelectorAll('[data-storno]').forEach(b=>b.addEventListener('click'
 /* Android-Zurück-Taste: erst Fenster/Vorschläge schließen, dann Ziel zurücksetzen, erst dann App verlassen */
 window.__back=function(){
   if($('order').classList.contains('show')){hideOrder();return true}
-  const closable=['help','set','prof','dlg','upd'];
+  const closable=['help','prof','dlg','upd'];
   for(const id of closable){if($(id).classList.contains('open')){$(id).classList.remove('open');return true}}
   if($('bill').classList.contains('open')||$('endDlg').classList.contains('open'))return true;
   if($('sugg').children.length){$('sugg').innerHTML='';if(document.activeElement)document.activeElement.blur();return true}
