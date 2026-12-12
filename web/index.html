@@ -295,10 +295,15 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 #profRange,#profName,.prof-sum,.prof-head{flex:none}
 .prof-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .prof-head h2{margin:0}
-#prof{padding-left:0;padding-right:0;padding-bottom:var(--kb,0px)}
-.menu-box{max-width:520px!important;border-radius:24px 24px 0 0!important;height:56vh;max-height:none!important;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;transition:height .32s cubic-bezier(.2,.8,.2,1);padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}
-.menu-box.full{height:calc(var(--vvh,100vh) - env(safe-area-inset-top) - 24px)}
-.menu-box::before{content:"";display:block;width:38px;height:5px;border-radius:3px;background:var(--line);margin:-8px auto 12px}
+#prof{padding:0;align-items:flex-start;justify-content:flex-start;background:rgba(0,0,0,.32)}
+#prof.open{animation:fade .25s}
+.menu-box{width:100%!important;max-width:none!important;border-radius:0 0 26px 26px!important;height:calc(44vh + env(safe-area-inset-top));max-height:none!important;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top) + 16px) max(18px,env(safe-area-inset-right)) 22px max(18px,env(safe-area-inset-left))!important;box-shadow:0 12px 40px rgba(0,0,0,.28)!important}
+#prof.open .menu-box{animation:menuIn .34s cubic-bezier(.2,.8,.2,1)}
+#prof.closing .menu-box{animation:menuOut .24s cubic-bezier(.4,0,1,1) forwards}
+#prof.closing{animation:fadeOut .24s forwards}
+@keyframes menuIn{from{transform:translateX(-100%)}to{transform:none}}
+@keyframes menuOut{from{transform:none}to{transform:translateX(-100%)}}
+@keyframes fadeOut{to{opacity:0}}
 .menu-box .prof-list{overflow:visible;flex:none;min-height:0}
 .menu-set{margin-top:26px;padding-top:20px;border-top:1px solid var(--line)}
 .menu-set h2{margin-bottom:4px}
@@ -373,6 +378,8 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 
 /* Kartenmarker */
 .car{width:44px;height:44px;transition:transform .5s cubic-bezier(.2,.8,.2,1);will-change:transform}
+.leaflet-marker-icon.glide{transition:transform 1s linear}
+.zooming .leaflet-marker-icon.glide{transition:none!important}
 .car svg{width:44px;height:44px;display:block;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
 .pick{width:18px;height:18px;border-radius:50%;background:var(--route);border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 .me{width:20px;height:20px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 6px rgba(10,132,255,.25),0 2px 6px rgba(0,0,0,.3)}
@@ -861,10 +868,24 @@ const carIcon=()=>L.divIcon({className:'',html:'<div class="car">'+CAR_SVG+'</di
 const meIcon=carIcon();
 const pickIcon=L.divIcon({className:'',html:'<div class="pick"></div>',iconSize:[18,18],iconAnchor:[9,9]});
 let carHeading=0;
+let idleWatch=null,lastRouteFrom=null,lastRouteAt=0,lastRevAt=0;
+// Drehen auf dem kürzesten Weg (kein Herumwirbeln bei 359° → 1°)
+function setRot(el,deg){const prev=+el.dataset.r||0,d=((deg-prev)%360+540)%360-180,r=prev+d;el.dataset.r=r;el.style.transform='rotate('+r+'deg)'}
+// Auto gleitet zwischen den GPS-Punkten statt zu springen
+function glide(marker){const el=marker&&marker.getElement&&marker.getElement();if(el)el.classList.add('glide')}
 function turnCar(marker,deg){
   if(typeof deg==='number'&&isFinite(deg))carHeading=deg;
   const el=marker&&marker.getElement&&marker.getElement();
-  if(el&&el.firstChild)el.firstChild.style.transform='rotate('+carHeading+'deg)';
+  if(el&&el.firstChild)setRot(el.firstChild,carHeading);
+}
+// Karte ruhig mitführen: nur verschieben, wenn sich wirklich etwas bewegt hat, ohne Animationen zu stapeln
+function followTo(lat,lon,zoom){try{follow0(lat,lon,zoom)}catch(e){}}
+function follow0(lat,lon,zoom){
+  const z=zoom||map.getZoom();
+  if(map.getZoom()<z-0.01){map.setView([lat,lon],z,{animate:false});return}
+  const a=map.latLngToContainerPoint(map.getCenter()),b=map.latLngToContainerPoint([lat,lon]);
+  if(Math.hypot(a.x-b.x,a.y-b.y)<3)return;
+  map.panTo([lat,lon],{animate:true,duration:0.9,easeLinearity:1,noMoveStart:true});
 }
 const bearing=(a,b)=>{const k=Math.cos(a.lat*Math.PI/180);return (Math.atan2((b.lon-a.lon)*k,b.lat-a.lat)*180/Math.PI+360)%360};
 const goalIcon=L.divIcon({className:'',html:'<div class="goal"></div>',iconSize:[30,30],iconAnchor:[15,30]});
@@ -883,7 +904,7 @@ function placeMarkers(){
   if(state.to)toMarker=L.marker([state.to.lat,state.to.lon],{icon:goalIcon}).addTo(map);
 }
 // Punkt in die Mitte des freien Kartenbereichs setzen (nicht hinter Kopfzeile oder Preiskarte)
-function centerVisible(lat,lon,zoom){
+function centerVisible(lat,lon,zoom,smooth){
   const z=zoom||map.getZoom();
   const W=innerWidth,H=innerHeight;
   const meterOn=document.body.classList.contains('meter');
@@ -896,6 +917,7 @@ function centerVisible(lat,lon,zoom){
     cy=(top+bottom)/2;
   }
   const p=map.project([lat,lon],z).add([W/2-cx,H/2-cy]);
+  if(smooth&&Math.abs(map.getZoom()-z)<0.01){const t=map.unproject(p,z);followTo(t.lat,t.lng,z);return}
   map.setView(map.unproject(p,z),z,{animate:true});
 }
 function clearRoute(){
@@ -1598,11 +1620,11 @@ function onPos(pos){
     NAV.last={lat,lon,acc,speed};
     state.from={lat,lon,label:'Mein Standort',gps:true};
     if(!NAV.marker){
-      NAV.marker=L.marker([lat,lon],{icon:carIcon(),zIndexOffset:1000}).addTo(map);
+      NAV.marker=L.marker([lat,lon],{icon:carIcon(),zIndexOffset:1000}).addTo(map);glide(NAV.marker);
     }else NAV.marker.setLatLng([lat,lon]);
     const el=NAV.marker.getElement&&NAV.marker.getElement();
-    if(el&&el.firstChild){carHeading=NAV.heading;el.firstChild.style.transform='rotate('+NAV.heading+'deg)'}
-    if(NAV.follow)map.setView([lat,lon],Math.max(map.getZoom(),16),{animate:true});
+    if(el&&el.firstChild){carHeading=NAV.heading;setRot(el.firstChild,NAV.heading)}
+    if(NAV.follow)followTo(lat,lon,Math.max(map.getZoom(),16));
   }else{
     if(!NAV.last)return;
     ({lat,lon,acc,speed}=NAV.last);
@@ -1669,11 +1691,7 @@ function startNav(opt){
     // sofort mit dem letzten bekannten Standort loslegen, nicht erst auf das nächste GPS-Signal warten
     const f=state.from;setTimeout(()=>{if(NAV.on&&!NAV.last)onPos({coords:{latitude:f.lat,longitude:f.lon,accuracy:25,speed:0,heading:null}})},60);
   }
-  NAV.watch=navigator.geolocation.watchPosition(onPos,err=>{
-    if(!NAV.on)return;
-    $('navDist').textContent='';
-    $('navIns').textContent=err.code===1?'Standortzugriff verweigert – bitte erlauben.':'Warte auf GPS-Signal…';
-  },{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+  startIdleWatch(); // ein einziger GPS-Empfänger für Karte, Navigation und Taxameter
 }
 function stopNav(skipRoute){
   if(NAV.watch!==null){navigator.geolocation.clearWatch(NAV.watch);NAV.watch=null}
@@ -1766,11 +1784,11 @@ function mOnPos(pos){
   if(!M||M.done)return;
   const c=pos.coords,now=Date.now(),here={lat:c.latitude,lon:c.longitude};
   const navOn=document.body.classList.contains('nav');
-  if(!navOn){
-    if(!mMarker)mMarker=L.marker([here.lat,here.lon],{icon:carIcon(),zIndexOffset:900}).addTo(map);else mMarker.setLatLng([here.lat,here.lon]);
+  if(!navOn)try{
+    if(!mMarker){mMarker=L.marker([here.lat,here.lon],{icon:carIcon(),zIndexOffset:900}).addTo(map);glide(mMarker)}else mMarker.setLatLng([here.lat,here.lon]);
     if(M.last&&distM(M.last,here)>6)turnCar(mMarker,bearing(M.last,here));else turnCar(mMarker);
-    if(mFollow)centerVisible(here.lat,here.lon,Math.max(map.getZoom(),16));
-  }
+    if(mFollow)centerVisible(here.lat,here.lon,Math.max(map.getZoom(),16),true);
+  }catch(e){} // Kartenanzeige darf das Zählen nie stoppen
   if(!M.from){M.from=here;reverse(here.lat,here.lon).then(r=>{if(r&&M)M.fromLabel=r.title}).catch(()=>{})}
   const acc=c.accuracy||50;
   if(acc>60)return;
@@ -1794,7 +1812,7 @@ function meterUI(on){
   keepAwake(on||NAV.on);
   if(on){
     mFollow=true;
-    if(mWatch===null)mWatch=navigator.geolocation.watchPosition(mOnPos,()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+    if(idleWatch===null)startIdleWatch();
     if(!mTimer)mTimer=setInterval(()=>{mTickTime();mRender();mSave()},1000);
   }else{
     if(mWatch!==null){navigator.geolocation.clearWatch(mWatch);mWatch=null}
@@ -1951,16 +1969,15 @@ function openMenu(){
   $('profName').value=store.data.driver||'';
   [...$('profRange').children].forEach(b=>b.classList.toggle('on',b.dataset.v===profRange));
   renderProf();fillSettings();markFun();markDemo();
-  const mb=$('menuBox');mb.classList.remove('full');mb.scrollTop=0;
+  const mb=$('menuBox');mb.scrollTop=0;$('prof').classList.remove('closing');
   $('prof').classList.add('open');
 }
 $('profBtn').addEventListener('click',openMenu);
 $('brand').addEventListener('click',openMenu);
-// halb offen – sobald man nach unten scrollt, geht das Menü ganz auf
-$('menuBox').addEventListener('scroll',()=>{if($('menuBox').scrollTop>6)$('menuBox').classList.add('full')},{passive:true});
-$('setKey').addEventListener('focus',()=>$('menuBox').classList.add('full'));
-$('profClose').addEventListener('click',()=>$('prof').classList.remove('open'));
-$('prof').addEventListener('click',e=>{if(e.target===$('prof'))$('prof').classList.remove('open')});
+
+function closeMenu(){const d=$('prof');if(!d.classList.contains('open')||d.classList.contains('closing'))return;d.classList.add('closing');setTimeout(()=>d.classList.remove('open','closing'),230)}
+$('profClose').addEventListener('click',closeMenu);
+$('prof').addEventListener('click',e=>{if(e.target===$('prof'))closeMenu()});
 $('profRange').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;profRange=b.dataset.v;[...$('profRange').children].forEach(x=>x.classList.toggle('on',x===b));renderProf()});
 $('profList').addEventListener('click',e=>{
   const del=e.target.closest('[data-del]');
@@ -2040,7 +2057,7 @@ document.querySelectorAll('[data-storno]').forEach(b=>b.addEventListener('click'
 window.__back=function(){
   if($('order').classList.contains('show')){hideOrder();return true}
   const closable=['help','prof','dlg','upd'];
-  for(const id of closable){if($(id).classList.contains('open')){$(id).classList.remove('open');return true}}
+  for(const id of closable){if($(id).classList.contains('open')){if(id==='prof')closeMenu();else $(id).classList.remove('open');return true}}
   if($('bill').classList.contains('open')||$('endDlg').classList.contains('open'))return true;
   if($('sugg').children.length){$('sugg').innerHTML='';if(document.activeElement)document.activeElement.blur();return true}
   if(document.body.classList.contains('nav')||document.body.classList.contains('meter')){setMsg('Fahrt läuft – zum Beenden „Beenden“ oder × tippen.');return true}
@@ -2065,7 +2082,7 @@ window.__back=function(){
 })();
 
 /* Standort laufend aktualisieren – auch nach dem Wiederöffnen der App */
-let idleWatch=null,lastRouteFrom=null,lastRouteAt=0,lastRevAt=0;
+map.on('zoomstart',()=>document.body.classList.add('zooming'));map.on('zoomend',()=>document.body.classList.remove('zooming'));
 function onIdlePos(p){
   if(NAV.on||M)return;
   const c=p.coords,here={lat:c.latitude,lon:c.longitude};
@@ -2086,10 +2103,21 @@ function onIdlePos(p){
   }
   if(state.to&&(!lastRouteFrom||distM(lastRouteFrom,here)>200)&&now-lastRouteAt>20000){lastRouteFrom=here;lastRouteAt=now;skipFit=true;route()}
 }
+// Jeder GPS-Punkt geht an alle Teile – statt drei GPS-Empfänger gleichzeitig laufen zu lassen
+function gpsTick(p){
+  try{onIdlePos(p)}catch(e){}
+  try{if(NAV.on)onPos(p)}catch(e){}
+  try{if(M&&!M.done)mOnPos(p)}catch(e){}
+}
+function gpsErr(err){
+  if(!NAV.on||NAV.last)return;
+  $('navDist').textContent='';
+  $('navIns').textContent=err.code===1?'Standortzugriff verweigert – bitte erlauben.':'Warte auf GPS-Signal…';
+}
 function startIdleWatch(){
   if(!navigator.geolocation)return;
   if(idleWatch!==null){navigator.geolocation.clearWatch(idleWatch);idleWatch=null}
-  idleWatch=navigator.geolocation.watchPosition(onIdlePos,()=>{},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
+  idleWatch=navigator.geolocation.watchPosition(gpsTick,gpsErr,{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'){startIdleWatch();if(!NAV.on&&!M&&(!state.from||state.from.gps))locate()}
