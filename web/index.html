@@ -715,6 +715,14 @@ function tierCost(a,b,t){
   const lo1=Math.min(a,5),hi1=Math.min(b,5);
   return Math.max(0,hi1-lo1)*t.km1+Math.max(0,b-Math.max(a,5))*t.km2;
 }
+// Zeilen mit Faktor umrechnen – Summe ist genau Faktor × alter Preis (20-Cent-Schritte), Rest in die größte Zeile
+function scaleRows(rows,ff){
+  const inc=rows.filter(r=>!r[2]);
+  const target=f20(inc.reduce((a,r)=>a+r[1],0)*ff);
+  rows.forEach(r=>{r[1]=f20(r[1]*ff)});
+  const now=inc.reduce((a,r)=>a+r[1],0);
+  if(inc.length){const big=inc.reduce((m,r)=>r[1]>m[1]?r:m);big[1]=Math.round((big[1]+target-now)*100)/100}
+}
 function priceMode(){const m=store.data.pmode;return ['freunde','aus','gesetz'].includes(m)?m:(store.data.fun?'freunde':'aus')}
 function calcPrice(r){
   const km=r.km,mins=r.min;
@@ -755,13 +763,13 @@ function calcPrice(r){
     rows.push(['Flughafen: Ticket',T.flughafenTicket]);
   }
   // Preis-Modus: Gesetzlich = Fixpreis +20 % nach Wiener Taxitarif
-  //              Aus       = +30 %, Flughafen +10 €
+  //              Premium (aus) = Eco +20 %
   //              Freunde   = +20 %, dann Wien ×1,5, raus und Flughafen ×2
   const pm=priceMode();
-  if(pm==='aus')rows.push(['Aufschlag (+30 %)',round20(meterPart*0.3)]);
-  else rows.push(['Fixpreis-Aufschlag (+20 %)',round20(meterPart*0.2)]);
-  if(pm==='freunde'){const ff=(outside||toAirport)?2:1.5;rows.forEach(r=>{r[1]=f20(r[1]*ff)})}
-  else if(pm==='aus'&&toAirport)rows.push(['Flughafen-Pauschale',T.flughafenExtra]);
+  rows.push(['Fixpreis-Aufschlag (+20 %)',round20(meterPart*0.2)]);
+  // Premium = Eco-Preis +20 %; Exklusiv = Wien ×1,5, raus und Flughafen ×2
+  const ff=pm==='freunde'?((outside||toAirport)?2:1.5):pm==='aus'?1.2:1;
+  if(ff!==1)scaleRows(rows,ff);
   return {mode,rows,total:round20(rows.reduce((s,x)=>s+x[1],0)),outside,toAirport};
 }
 
@@ -1775,11 +1783,11 @@ function mMeter(air){return M.grund+f20(M.c1)+f20(M.c2)+f20(M.cTime)+(air?0:f20(
 function mLive(){return mMeter(M.destAirport)+mExtras()}
 // Zum Vergleich mit dem vereinbarten Preis (der beim Flughafen Rückfahrt und Ticket schon enthält)
 function mCompare(){return mLive()+(M.destAirport?T.flughafenRueckfahrt+T.flughafenTicket:0)}
-function mFun(){return M&&M.pm==='freunde'?((M.out||M.outKm>0||M.destAirport)?2:1.5):1}
+function mFun(){if(!M)return 1;if(M.pm==='freunde')return (M.out||M.outKm>0||M.destAirport)?2:1.5;return M.pm==='aus'?1.2:1}
 function mRender(){
   if(!M)return;
   const ff=mFun(),live=f20(mLive()*ff),txt=fmt(live);
-  const air=M.destAirport,add=f20((T.flughafenRueckfahrt+T.flughafenTicket)*ff)+(M.pm==='aus'?T.flughafenExtra:0);
+  const air=M.destAirport,add=f20((T.flughafenRueckfahrt+T.flughafenTicket)*ff);
   document.body.classList.toggle('air',air);
   $('mtrPrice').textContent=txt;
   $('mtrAdd').textContent=air?'+ '+add.toFixed(2).replace('.',','):'';
@@ -1851,8 +1859,7 @@ function meterBill(){
   if(M.ordered)rows.push(['Bestellzuschlag (App/Funk)',T.zuschlagBestellung,0]);
   if(M.pax)rows.push(['Mehr als 4 Fahrgäste',T.zuschlagPax,0]);
   if(atAirport){rows.push(['Flughafen: Rückfahrt',T.flughafenRueckfahrt,0]);rows.push(['Flughafen: Ticket',T.flughafenTicket,0])}
-  {const ff=mFun();if(ff!==1)rows.forEach(r=>{r[1]=f20(r[1]*ff)})}
-  if(atAirport&&M.pm==='aus')rows.push(['Flughafen-Pauschale',T.flughafenExtra,0]);
+  {const ff=mFun();if(ff!==1)scaleRows(rows,ff)}
   let total=Math.round(rows.filter(r=>!r[2]).reduce((a,r)=>a+r[1],0)*100)/100;
   // Vereinbarter Fixpreis gilt – außer der Taxameter ist am Ende höher
   if(M.pauschal&&M.agreed){
@@ -2233,7 +2240,7 @@ function scheduleDemo(){setTimeout(()=>{if(state.from)showDemoOrder();else setTi
 let lastHidden=0;
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')lastHidden=Date.now();else if(Date.now()-lastHidden>60000)scheduleDemo()});
 // Einstellung An/Aus
-const FUN_NOTE={freunde:'Wien +50 %, raus aus Wien und Flughafen +100 %.',aus:'Aufschlag +30 %, Flughafen +10 €.',gesetz:'Nach Wiener Taxitarif: Fixpreis +20 %, Flughafen +18 € Rückfahrt und 2,90 € Ticket.'};
+const FUN_NOTE={freunde:'Wien +50 %, raus aus Wien und Flughafen +100 %.',aus:'Eco-Preis +20 %.',gesetz:'Nach Wiener Taxitarif: Fixpreis +20 %, Flughafen +18 € Rückfahrt und 2,90 € Ticket.'};
 function markFun(){const v=priceMode();[...$('setFun').children].forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('funNote').textContent=FUN_NOTE[v]}
 $('setFun').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;store.data.pmode=b.dataset.v;delete store.data.fun;store.save();markFun();if(lastRoute)showPrice()});
 markFun();
