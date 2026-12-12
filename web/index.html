@@ -261,6 +261,29 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .pay-cash.on{filter:brightness(.92)}
 .help-btn{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:var(--field);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
 .help-btn svg{width:22px;height:22px}
+/* Bezahl-Animation */
+#payFx{z-index:60}
+.pf-box{text-align:center;padding:22px 22px calc(18px + env(safe-area-inset-bottom))!important;max-width:380px}
+#payFx.open .pf-box{animation:pfIn .38s cubic-bezier(.2,.8,.2,1)}
+@keyframes pfIn{from{transform:translateY(24px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+.pf-pane{display:none}
+#payFx.card #pfCard,#payFx.cash #pfCash{display:block}
+.pf-svg{width:220px;height:184px;display:block;margin:0 auto 6px}
+.pf-hand{animation:pfHand 2.8s cubic-bezier(.45,0,.25,1) infinite;transform-box:view-box}
+@keyframes pfHand{0%,8%{transform:translate(70px,70px);opacity:0}28%{opacity:1}38%,64%{transform:translate(-30px,-6px);opacity:1}86%,100%{transform:translate(70px,70px);opacity:0}}
+.pf-waves path{opacity:.25;animation:pfWave 2.8s infinite}
+.pf-waves path:nth-child(2){animation-delay:.12s}.pf-waves path:nth-child(3){animation-delay:.24s}
+@keyframes pfWave{0%,36%{opacity:.25}44%,60%{opacity:1}70%,100%{opacity:.25}}
+.pf-t{margin:4px 0 2px;font-size:19px;font-weight:700;color:var(--ink)}
+.pf-amt{margin:0 0 18px;font-size:16px;font-weight:600;color:var(--sub);font-variant-numeric:tabular-nums}
+.pf-amt.big{font-size:44px;font-weight:800;color:var(--ink);letter-spacing:-.02em;margin:4px 0 20px}
+.pf-coin{width:76px;height:76px;border-radius:50%;margin:10px auto 12px;display:grid;place-items:center;background:linear-gradient(135deg,#34c759,#1a9445);box-shadow:0 10px 24px rgba(34,169,79,.35);animation:pfPop .5s cubic-bezier(.2,1.4,.4,1)}
+.pf-coin svg{width:38px;height:38px}
+@keyframes pfPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+.pf-ok{width:100%;height:var(--btn-h);font-size:18px;font-weight:800;color:#fff;background:linear-gradient(135deg,#34c759 0%,#22a94f 55%,#1a9445 100%);box-shadow:0 8px 20px rgba(34,169,79,.3)}
+#payFx.card .pf-ok{background:var(--ink);color:var(--bg);box-shadow:none}
+.pf-back{width:100%;margin-top:8px;background:transparent;color:var(--sub)}
+@media (prefers-reduced-motion:reduce){.pf-hand{animation:none;transform:translate(-30px,-6px)}}
 .nav-top .help-btn{background:rgba(255,255,255,.12);color:#fff;width:44px;height:44px}
 .help-list{display:flex;flex-direction:column;gap:8px;margin-top:6px}
 .help-list button{min-height:54px;border:0;border-radius:14px;background:var(--field);color:var(--ink);font-weight:700;font-size:16px;text-align:left;padding:0 16px;cursor:pointer;display:flex;align-items:center;gap:12px}
@@ -469,6 +492,44 @@ body.headup.zooming #map{transition:none}
     <ul class="recent" id="recent"></ul>
   </div>
 </section>
+
+<div class="dlg" id="payFx">
+  <div class="box pf-box">
+    <div class="pf-pane" id="pfCard">
+      <svg class="pf-svg" viewBox="0 0 240 200" aria-hidden="true">
+        <defs>
+          <linearGradient id="pfDev" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3d44"/><stop offset="1" stop-color="#17181c"/></linearGradient>
+          <linearGradient id="pfCardG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8dff"/><stop offset="1" stop-color="#1c3fb8"/></linearGradient>
+        </defs>
+        <!-- Kartenterminal -->
+        <rect x="62" y="18" width="96" height="168" rx="18" fill="url(#pfDev)"/>
+        <rect x="72" y="30" width="76" height="70" rx="9" fill="#0d1117"/>
+        <text x="110" y="58" text-anchor="middle" fill="#9aa3b2" font-size="9" font-weight="600" font-family="Inter,system-ui">Betrag</text>
+        <text id="pfScreenAmt" x="110" y="78" text-anchor="middle" fill="#fff" font-size="15" font-weight="800" font-family="Inter,system-ui">€ 0,00</text>
+        <g class="pf-waves" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round">
+          <path d="M104 118a8 8 0 0 1 0 12"/><path d="M110 113a15 15 0 0 1 0 22"/><path d="M116 108a22 22 0 0 1 0 32"/>
+        </g>
+        <g fill="#2b2e35"><rect x="78" y="150" width="18" height="10" rx="3"/><rect x="101" y="150" width="18" height="10" rx="3"/><rect x="124" y="150" width="18" height="10" rx="3"/><rect x="78" y="165" width="18" height="10" rx="3"/><rect x="101" y="165" width="18" height="10" rx="3"/><rect x="124" y="165" width="18" height="10" rx="3"/></g>
+        <!-- Hand mit Karte -->
+        <g class="pf-hand">
+          <rect x="96" y="96" width="84" height="54" rx="8" fill="url(#pfCardG)" transform="rotate(-14 138 123)"/>
+          <rect x="106" y="108" width="14" height="10" rx="2" fill="#f5c84b" transform="rotate(-14 138 123)"/>
+          <path d="M150 128c10-6 26-4 36 6l26 26c6 6 6 16 0 22l-6 6c-8 8-22 8-32 0l-30-26c-6-6-4-16 2-20z" fill="#f2c7a5"/>
+          <path d="M146 132c6-5 14-4 18 2l6 9c2 4-1 8-5 8h-10c-6 0-10-4-11-9z" fill="#e8b48f"/>
+        </g>
+      </svg>
+      <p class="pf-t">Karte ans Gerät halten</p>
+      <p class="pf-amt" id="pfAmt1"></p>
+    </div>
+    <div class="pf-pane" id="pfCash">
+      <div class="pf-coin"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M16.5 7.5a6 6 0 1 0 0 9M5 10.5h8M5 13.5h8"/></svg></div>
+      <p class="pf-t">Bar kassieren</p>
+      <p class="pf-amt big" id="pfAmt2"></p>
+    </div>
+    <button class="btn pf-ok" id="pfOk">Bezahlt</button>
+    <button class="btn pf-back" id="pfBack">Zurück</button>
+  </div>
+</div>
 
 <div class="dlg" id="dlg">
   <div class="box">
@@ -2010,7 +2071,18 @@ $('endPay').addEventListener('click',e=>{
 });
 let payMethod=null;
 function markPay(){[...$('paySeg').children].forEach(b=>b.classList.toggle('on',b.dataset.v===payMethod))}
-$('paySeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;payMethod=b.dataset.v;markPay();setTimeout(finishBill,180)});
+$('paySeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;payMethod=b.dataset.v;markPay();openPayFx()});
+// Karte: Animation „Karte ans Gerät halten“ → Fahrer bestätigt, wenn das Kartengerät die Zahlung zeigt
+// Bar: Betrag groß → „Betrag kassiert“
+function openPayFx(){
+  const amt=fmt(lastBill?lastBill.total:0),card=payMethod==='karte';
+  $('pfAmt1').textContent=amt;$('pfAmt2').textContent=amt;$('pfScreenAmt').textContent=amt;
+  $('pfOk').textContent=card?'Zahlung erhalten':'Betrag kassiert';
+  const d=$('payFx');d.classList.toggle('card',card);d.classList.toggle('cash',!card);d.classList.add('open');
+}
+function closePayFx(){$('payFx').classList.remove('open','card','cash')}
+$('pfOk').addEventListener('click',()=>{closePayFx();finishBill()});
+$('pfBack').addEventListener('click',()=>{closePayFx();payMethod=null;markPay()});
 $('mtrEnd').addEventListener('click',endTrip);
 $('billOrdered').addEventListener('click',()=>{if(!M)return;M.ordered=!M.ordered;fillBill()});
 $('billPax').addEventListener('click',()=>{if(!M)return;M.pax=!M.pax;fillBill()});
@@ -2153,6 +2225,7 @@ document.querySelectorAll('[data-storno]').forEach(b=>b.addEventListener('click'
 /* Android-Zurück-Taste: erst Fenster/Vorschläge schließen, dann Ziel zurücksetzen, erst dann App verlassen */
 window.__back=function(){
   if($('order').classList.contains('show')){hideOrder();return true}
+  if($('payFx').classList.contains('open')){$('pfBack').click();return true}
   const closable=['help','prof','dlg','upd'];
   for(const id of closable){if($(id).classList.contains('open')){if(id==='prof')closeMenu();else $(id).classList.remove('open');return true}}
   if($('bill').classList.contains('open')||$('endDlg').classList.contains('open'))return true;
