@@ -275,27 +275,52 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .help-btn svg{width:22px;height:22px}
 /* Bezahl-Animation */
 #payFx{z-index:60}
-.pf-box{text-align:center;padding:22px 22px calc(18px + env(safe-area-inset-bottom))!important;max-width:380px}
-#payFx.open .pf-box{animation:pfIn .38s cubic-bezier(.2,.8,.2,1)}
-@keyframes pfIn{from{transform:translateY(24px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+.pf-box{text-align:center;padding:24px 22px calc(18px + env(safe-area-inset-bottom))!important;max-width:420px}
+#payFx.open .pf-box{animation:pfIn .4s cubic-bezier(.2,.8,.2,1)}
+@keyframes pfIn{from{transform:translateY(28px) scale(.96);opacity:0}to{transform:none;opacity:1}}
 .pf-pane{display:none}
-#payFx.card #pfCard,#payFx.cash #pfCash{display:block}
-.pf-svg{width:220px;height:184px;display:block;margin:0 auto 6px}
-.pf-hand{animation:pfHand 2.8s cubic-bezier(.45,0,.25,1) infinite;transform-box:view-box}
-@keyframes pfHand{0%,8%{transform:translate(70px,70px);opacity:0}28%{opacity:1}38%,64%{transform:translate(-30px,-6px);opacity:1}86%,100%{transform:translate(70px,70px);opacity:0}}
-.pf-waves path{opacity:.25;animation:pfWave 2.8s infinite}
-.pf-waves path:nth-child(2){animation-delay:.12s}.pf-waves path:nth-child(3){animation-delay:.24s}
-@keyframes pfWave{0%,36%{opacity:.25}44%,60%{opacity:1}70%,100%{opacity:.25}}
-.pf-t{margin:4px 0 2px;font-size:19px;font-weight:700;color:var(--ink)}
-.pf-amt{margin:0 0 18px;font-size:16px;font-weight:600;color:var(--sub);font-variant-numeric:tabular-nums}
-.pf-amt.big{font-size:44px;font-weight:800;color:var(--ink);letter-spacing:-.02em;margin:4px 0 20px}
-.pf-coin{width:76px;height:76px;border-radius:50%;margin:10px auto 12px;display:grid;place-items:center;background:linear-gradient(135deg,#34c759,#1a9445);box-shadow:0 10px 24px rgba(34,169,79,.35);animation:pfPop .5s cubic-bezier(.2,1.4,.4,1)}
-.pf-coin svg{width:38px;height:38px}
-@keyframes pfPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+#payFx.card #pfCard,#payFx.cash #pfCash,#payFx.done #pfDone{display:block}
+#payFx.done .pf-ok,#payFx.done .pf-back{display:none}
+.pf-svg{width:min(300px,78vw);height:auto;aspect-ratio:300/260;display:block;margin:0 auto 8px}
+.pf-card{animation:pfCard 3.2s cubic-bezier(.45,0,.2,1) infinite}
+@keyframes pfCard{
+  0%{transform:translate(250px,240px) rotate(-24deg) scale(1.05);opacity:0}
+  12%{opacity:1}
+  36%,62%{transform:translate(152px,92px) rotate(-8deg) scale(1);opacity:1}
+  86%,100%{transform:translate(250px,240px) rotate(-24deg) scale(1.05);opacity:0}}
+.pf-shine{animation:pfShine 3.2s infinite}
+@keyframes pfShine{0%,30%{transform:translateX(-40px)}55%,100%{transform:translateX(120px)}}
+.pf-ring{transform-box:fill-box;transform-origin:center;opacity:0;animation:pfRing 3.2s ease-out infinite}
+.pf-ring.r2{animation-delay:.35s}
+@keyframes pfRing{0%,36%{transform:scale(1);opacity:0}40%{opacity:.9}64%,100%{transform:scale(2.6);opacity:0}}
+.pf-glow{opacity:0;animation:pfGlow 3.2s infinite}
+@keyframes pfGlow{0%,34%{opacity:0}44%,58%{opacity:1}70%,100%{opacity:0}}
+#payFx .pf-t{margin:6px 0 2px;font-size:21px;font-weight:700;color:var(--ink);letter-spacing:-.01em;line-height:1.25}
+#payFx .pf-t.big{font-size:26px;font-weight:800}
+#payFx .pf-amt{margin:0 0 18px;font-size:18px;font-weight:600;color:var(--sub);font-variant-numeric:tabular-nums;line-height:1.3}
+#payFx .pf-amt.big{font-size:50px;font-weight:800;color:var(--ink);letter-spacing:-.02em;margin:2px 0 4px;line-height:1.1}
+#payFx .cur-rate{margin:0 0 16px;font-size:13px;color:var(--sub);min-height:17px}
+/* Währungen: wischen links/rechts */
+.cur-wrap{position:relative;height:150px;overflow:hidden;margin:2px -22px 4px;touch-action:pan-y;cursor:grab;-webkit-mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+.cur-track{position:absolute;top:0;left:50%;height:100%;display:flex;align-items:center;transition:transform .38s cubic-bezier(.2,.8,.2,1)}
+.cur-track.drag{transition:none}
+.cur{flex:none;width:118px;height:150px;display:grid;place-items:center}
+.cur i{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;color:#fff;font-size:40px;background:linear-gradient(135deg,#8e8e93,#636366);transform:scale(.72);opacity:.45;transition:transform .38s cubic-bezier(.2,.8,.2,1),opacity .38s,box-shadow .38s,background .38s}
+.cur i.sm{font-size:28px}
+.cur.on i{transform:scale(1);opacity:1;background:linear-gradient(135deg,#3ddc6a,#1a9445);box-shadow:0 0 0 6px rgba(52,199,89,.16),0 14px 34px rgba(34,169,79,.45)}
+/* Fertig: Haken */
+.pf-check{width:132px;height:132px;display:block;margin:8px auto 10px}
+.ck-c{fill:none;stroke:#34c759;stroke-width:6;stroke-dasharray:330;stroke-dashoffset:330;transform:rotate(-90deg);transform-origin:center}
+.ck-p{fill:none;stroke:#34c759;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:80;stroke-dashoffset:80}
+#payFx.done .ck-c{animation:ckDraw .55s cubic-bezier(.6,0,.3,1) forwards}
+#payFx.done .ck-p{animation:ckDraw .35s .45s cubic-bezier(.4,0,.2,1) forwards}
+#payFx.done .pf-check{animation:ckPop .5s .75s cubic-bezier(.2,1.5,.4,1)}
+@keyframes ckDraw{to{stroke-dashoffset:0}}
+@keyframes ckPop{50%{transform:scale(1.08)}100%{transform:none}}
 .pf-ok{width:100%;height:var(--btn-h);font-size:18px;font-weight:800;color:#fff;background:linear-gradient(135deg,#34c759 0%,#22a94f 55%,#1a9445 100%);box-shadow:0 8px 20px rgba(34,169,79,.3)}
 #payFx.card .pf-ok{background:var(--ink);color:var(--bg);box-shadow:none}
 .pf-back{width:100%;margin-top:8px;background:transparent;color:var(--sub)}
-@media (prefers-reduced-motion:reduce){.pf-hand{animation:none;transform:translate(-30px,-6px)}}
+@media (prefers-reduced-motion:reduce){.pf-card{animation:none;transform:translate(152px,92px) rotate(-8deg)}}
 .nav-top .help-btn{background:rgba(255,255,255,.12);color:#fff;width:44px;height:44px}
 .help-list{display:flex;flex-direction:column;gap:8px;margin-top:6px}
 .help-list button{min-height:54px;border:0;border-radius:14px;background:var(--field);color:var(--ink);font-weight:700;font-size:16px;text-align:left;padding:0 16px;cursor:pointer;display:flex;align-items:center;gap:12px}
@@ -308,9 +333,9 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 @keyframes drop{from{transform:translateY(-120%)}}
 .order-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:rgba(255,255,255,.65)}
 .order-h b{color:var(--taxi)}
-.order-eta{font-size:30px;font-weight:800;margin:-40px 60px 4px 0}
-.order-adr{font-size:16px;font-weight:600;line-height:1.35}
-.order-adr small{display:block;color:rgba(255,255,255,.6);font-weight:500;font-size:13.5px;margin-top:2px}
+.order-eta{font-size:34px;font-weight:800;margin:-40px 60px 6px 0;letter-spacing:-.02em}
+.order-adr{font-size:22px;font-weight:700;line-height:1.3;letter-spacing:-.01em}
+.order-adr small{display:block;color:rgba(255,255,255,.62);font-weight:500;font-size:16px;margin-top:4px}
 .order-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden;margin:14px 0 12px}
 .order-bar i{display:block;height:100%;width:100%;background:var(--taxi);transform-origin:left;animation:shrink var(--od,15s) linear forwards}
 @keyframes shrink{to{transform:scaleX(0)}}
@@ -509,35 +534,58 @@ body.headup.zooming #map{transition:none}
 <div class="dlg" id="payFx">
   <div class="box pf-box">
     <div class="pf-pane" id="pfCard">
-      <svg class="pf-svg" viewBox="0 0 240 200" aria-hidden="true">
+      <svg class="pf-svg" viewBox="0 0 300 260" aria-hidden="true">
         <defs>
-          <linearGradient id="pfDev" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3d44"/><stop offset="1" stop-color="#17181c"/></linearGradient>
-          <linearGradient id="pfCardG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8dff"/><stop offset="1" stop-color="#1c3fb8"/></linearGradient>
+          <linearGradient id="pfBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a4d55"/><stop offset=".45" stop-color="#26282d"/><stop offset="1" stop-color="#111215"/></linearGradient>
+          <linearGradient id="pfEdge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>
+          <linearGradient id="pfScr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1a2b"/><stop offset="1" stop-color="#05080e"/></linearGradient>
+          <linearGradient id="pfCardM" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a3f4a"/><stop offset=".5" stop-color="#1b1e24"/><stop offset="1" stop-color="#0b0c0f"/></linearGradient>
+          <linearGradient id="pfShine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+          <linearGradient id="pfChip" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d27a"/><stop offset="1" stop-color="#b8892e"/></linearGradient>
+          <radialGradient id="pfGlow"><stop offset="0" stop-color="#34c759" stop-opacity=".5"/><stop offset="1" stop-color="#34c759" stop-opacity="0"/></radialGradient>
+          <clipPath id="pfCardClip"><rect x="-58" y="-36" width="116" height="72" rx="9"/></clipPath>
+          <filter id="pfSh" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
         </defs>
+        <ellipse cx="150" cy="246" rx="70" ry="7" fill="#000" opacity=".18" filter="url(#pfSh)"/>
         <!-- Kartenterminal -->
-        <rect x="62" y="18" width="96" height="168" rx="18" fill="url(#pfDev)"/>
-        <rect x="72" y="30" width="76" height="70" rx="9" fill="#0d1117"/>
-        <text x="110" y="58" text-anchor="middle" fill="#9aa3b2" font-size="9" font-weight="600" font-family="Inter,system-ui">Betrag</text>
-        <text id="pfScreenAmt" x="110" y="78" text-anchor="middle" fill="#fff" font-size="15" font-weight="800" font-family="Inter,system-ui">€ 0,00</text>
-        <g class="pf-waves" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round">
-          <path d="M104 118a8 8 0 0 1 0 12"/><path d="M110 113a15 15 0 0 1 0 22"/><path d="M116 108a22 22 0 0 1 0 32"/>
+        <rect x="88" y="14" width="124" height="230" rx="22" fill="url(#pfBody)"/>
+        <rect x="88" y="14" width="124" height="230" rx="22" fill="none" stroke="url(#pfEdge)" stroke-width="1.5"/>
+        <rect x="118" y="20" width="64" height="4" rx="2" fill="#0a0a0c"/>
+        <rect x="98" y="34" width="104" height="150" rx="12" fill="url(#pfScr)"/>
+        <circle class="pf-glow" cx="150" cy="86" r="46" fill="url(#pfGlow)"/>
+        <g class="pf-ring"><circle cx="150" cy="86" r="18" fill="none" stroke="#34c759" stroke-width="2"/></g>
+        <g class="pf-ring r2"><circle cx="150" cy="86" r="18" fill="none" stroke="#34c759" stroke-width="2"/></g>
+        <g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".92">
+          <path d="M145 79a9 9 0 0 1 0 14"/><path d="M151 74a16 16 0 0 1 0 24"/><path d="M157 69a23 23 0 0 1 0 34"/>
         </g>
-        <g fill="#2b2e35"><rect x="78" y="150" width="18" height="10" rx="3"/><rect x="101" y="150" width="18" height="10" rx="3"/><rect x="124" y="150" width="18" height="10" rx="3"/><rect x="78" y="165" width="18" height="10" rx="3"/><rect x="101" y="165" width="18" height="10" rx="3"/><rect x="124" y="165" width="18" height="10" rx="3"/></g>
-        <!-- Hand mit Karte -->
-        <g class="pf-hand">
-          <rect x="96" y="96" width="84" height="54" rx="8" fill="url(#pfCardG)" transform="rotate(-14 138 123)"/>
-          <rect x="106" y="108" width="14" height="10" rx="2" fill="#f5c84b" transform="rotate(-14 138 123)"/>
-          <path d="M150 128c10-6 26-4 36 6l26 26c6 6 6 16 0 22l-6 6c-8 8-22 8-32 0l-30-26c-6-6-4-16 2-20z" fill="#f2c7a5"/>
-          <path d="M146 132c6-5 14-4 18 2l6 9c2 4-1 8-5 8h-10c-6 0-10-4-11-9z" fill="#e8b48f"/>
+        <text x="150" y="138" text-anchor="middle" fill="#8b95a7" font-size="9.5" font-weight="600" font-family="Inter,system-ui" letter-spacing=".4">BETRAG</text>
+        <text id="pfScreenAmt" x="150" y="160" text-anchor="middle" fill="#fff" font-size="19" font-weight="800" font-family="Inter,system-ui">€ 0,00</text>
+        <rect x="98" y="194" width="104" height="38" rx="10" fill="#1b1d22"/>
+        <circle cx="150" cy="213" r="7" fill="none" stroke="#3a3d45" stroke-width="2"/>
+        <!-- Karte -->
+        <g class="pf-card">
+          <rect x="-58" y="-36" width="116" height="72" rx="9" fill="url(#pfCardM)"/>
+          <rect x="-58" y="-36" width="116" height="72" rx="9" fill="none" stroke="#fff" stroke-opacity=".18"/>
+          <g clip-path="url(#pfCardClip)"><rect class="pf-shine" x="-58" y="-36" width="60" height="72" fill="url(#pfShine)"/></g>
+          <rect x="-44" y="-14" width="20" height="15" rx="3" fill="url(#pfChip)"/>
+          <g fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6" stroke-linecap="round"><path d="M-14 -11a5 5 0 0 1 0 8"/><path d="M-10 -14a10 10 0 0 1 0 14"/><path d="M-6 -17a15 15 0 0 1 0 20"/></g>
+          <g fill="#fff" fill-opacity=".55"><rect x="-44" y="14" width="14" height="3" rx="1.5"/><rect x="-26" y="14" width="14" height="3" rx="1.5"/><rect x="-8" y="14" width="14" height="3" rx="1.5"/><rect x="10" y="14" width="14" height="3" rx="1.5"/></g>
+          <circle cx="36" cy="22" r="7" fill="#fff" fill-opacity=".22"/><circle cx="44" cy="22" r="7" fill="#fff" fill-opacity=".14"/>
         </g>
       </svg>
       <p class="pf-t">Karte ans Gerät halten</p>
       <p class="pf-amt" id="pfAmt1"></p>
     </div>
     <div class="pf-pane" id="pfCash">
-      <div class="pf-coin"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M16.5 7.5a6 6 0 1 0 0 9M5 10.5h8M5 13.5h8"/></svg></div>
-      <p class="pf-t">Bar kassieren</p>
+      <div class="cur-wrap" id="curWrap"><div class="cur-track" id="curTrack"></div></div>
+      <p class="pf-t" id="curName">Euro</p>
       <p class="pf-amt big" id="pfAmt2"></p>
+      <p class="cur-rate" id="curRate"></p>
+    </div>
+    <div class="pf-pane" id="pfDone">
+      <svg class="pf-check" viewBox="0 0 120 120" aria-hidden="true"><circle class="ck-c" cx="60" cy="60" r="52"/><path class="ck-p" d="M36 62l16 16 32-34"/></svg>
+      <p class="pf-t big">Fahrt abgeschlossen</p>
+      <p class="pf-amt" id="pfDoneAmt"></p>
     </div>
     <button class="btn pf-ok" id="pfOk">Bezahlt</button>
     <button class="btn pf-back" id="pfBack">Zurück</button>
@@ -633,7 +681,7 @@ body.headup.zooming #map{transition:none}
   <div class="order-h"><span></span><button class="order-x" id="orderNo" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="order-eta" id="orderEta">– Min. entfernt</div>
   <div class="order-adr" id="orderPick">–<small id="orderPickSub"></small></div>
-  <div class="order-adr" style="margin-top:8px;color:rgba(255,255,255,.8)">→ <span id="orderDest">–</span></div>
+  <span id="orderDest" hidden></span>
   <div class="order-bar"><i id="orderBar"></i></div>
   <div class="order-btns"><button class="order-yes" id="orderYes">Annehmen</button></div>
 </div>
@@ -2085,15 +2133,72 @@ let payMethod=null;
 function markPay(){[...$('paySeg').children].forEach(b=>b.classList.toggle('on',b.dataset.v===payMethod))}
 $('paySeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;payMethod=b.dataset.v;markPay();openPayFx()});
 // Karte: Animation „Karte ans Gerät halten“ → Fahrer bestätigt, wenn das Kartengerät die Zahlung zeigt
-// Bar: Betrag groß → „Betrag kassiert“
+// Bar: Währung wischen (€, $, £ …), Betrag umgerechnet → „Betrag kassiert“ → „Fahrt abgeschlossen“ mit Haken
+const CUR=[
+  {c:'EUR',s:'€',n:'Euro'},{c:'USD',s:'$',n:'US-Dollar'},{c:'GBP',s:'£',n:'Britisches Pfund'},{c:'CHF',s:'CHF',n:'Schweizer Franken',sm:1},
+  {c:'HUF',s:'Ft',n:'Ungarischer Forint',sm:1},{c:'CZK',s:'Kč',n:'Tschechische Krone',sm:1},{c:'PLN',s:'zł',n:'Polnischer Złoty',sm:1}];
+const RATE_FB={USD:1.05,GBP:0.83,CHF:0.94,HUF:410,CZK:25.2,PLN:4.27};
+let rates=null,ratesDate='',ratesLive=false,curIdx=0;
+try{const r=JSON.parse(localStorage.getItem('taxipreis.rates')||'null');if(r&&r.rates){rates=r.rates;ratesDate=r.date;ratesLive=true}}catch(e){}
+async function loadRates(){
+  for(const u of ['https://api.frankfurter.app/latest?from=EUR','https://api.frankfurter.dev/v1/latest?base=EUR']){
+    try{const r=await fetch(u);if(!r.ok)continue;const j=await r.json();if(j&&j.rates){rates=j.rates;ratesDate=j.date||'';ratesLive=true;
+      try{localStorage.setItem('taxipreis.rates',JSON.stringify({rates,date:ratesDate}))}catch(e){};return}}catch(e){}
+  }
+}
+function curAmount(eur,c){if(c==='EUR')return eur;const r=(rates&&rates[c])||RATE_FB[c];return eur*r}
+function fmtCur(v,cur){
+  const whole=cur.c==='HUF'||cur.c==='CZK';
+  const n=v.toLocaleString('de-AT',{minimumFractionDigits:whole?0:2,maximumFractionDigits:whole?0:2});
+  return cur.c==='EUR'?'€ '+n:cur.c==='USD'?'$ '+n:cur.c==='GBP'?'£ '+n:n+' '+cur.s;
+}
+function buildCur(){
+  $('curTrack').innerHTML=CUR.map((k,i)=>`<div class="cur" data-i="${i}"><i class="${k.sm?'sm':''}">${k.s}</i></div>`).join('');
+}
+function showCur(i,anim){
+  curIdx=Math.max(0,Math.min(CUR.length-1,i));
+  const t=$('curTrack');if(!anim)t.classList.add('drag');
+  t.style.transform=`translateX(${-(curIdx*118+59)}px)`;
+  if(!anim)requestAnimationFrame(()=>t.classList.remove('drag'));
+  [...t.children].forEach((c,j)=>c.classList.toggle('on',j===curIdx));
+  const k=CUR[curIdx],eur=lastBill?lastBill.total:0;
+  $('curName').textContent=k.n;
+  $('pfAmt2').textContent=(k.c==='EUR'?'':'≈ ')+fmtCur(curAmount(eur,k.c),k);
+  if(k.c==='EUR')$('curRate').textContent='Zum Wechseln nach links oder rechts wischen';
+  else{const r=(rates&&rates[k.c])||RATE_FB[k.c];
+    $('curRate').textContent='1 € = '+r.toLocaleString('de-AT',{maximumFractionDigits:4})+' '+k.s+(ratesLive&&rates&&rates[k.c]?' · EZB-Kurs'+(ratesDate?' vom '+ratesDate.split('-').reverse().join('.'):''):' · ungefährer Kurs')}
+}
+buildCur();
+(function(){ // Wischen
+  const w=$('curWrap'),t=$('curTrack');let x0=null,moved=0;
+  w.addEventListener('pointerdown',e=>{x0=e.clientX;moved=0;t.classList.add('drag');try{w.setPointerCapture(e.pointerId)}catch(_){}});
+  w.addEventListener('pointermove',e=>{if(x0===null)return;moved=e.clientX-x0;t.style.transform=`translateX(${-(curIdx*118+59)+moved}px)`});
+  const up=e=>{if(x0===null)return;t.classList.remove('drag');
+    if(Math.abs(moved)>24){showCur(curIdx+(moved<0?Math.max(1,Math.round(-moved/118)):-Math.max(1,Math.round(moved/118))),true);try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}
+    else{const c=e.target.closest&&e.target.closest('.cur');showCur(c?+c.dataset.i:curIdx,true)}
+    x0=null};
+  w.addEventListener('pointerup',up);w.addEventListener('pointercancel',up);
+})();
 function openPayFx(){
   const amt=fmt(lastBill?lastBill.total:0),card=payMethod==='karte';
-  $('pfAmt1').textContent=amt;$('pfAmt2').textContent=amt;$('pfScreenAmt').textContent=amt;
+  $('pfAmt1').textContent=amt;$('pfScreenAmt').textContent=amt;
   $('pfOk').textContent=card?'Zahlung erhalten':'Betrag kassiert';
-  const d=$('payFx');d.classList.toggle('card',card);d.classList.toggle('cash',!card);d.classList.add('open');
+  const d=$('payFx');d.classList.remove('done');d.classList.toggle('card',card);d.classList.toggle('cash',!card);d.classList.add('open');
+  if(!card){showCur(0,false);loadRates().then(()=>{if(d.classList.contains('cash'))showCur(curIdx,true)})}
 }
-function closePayFx(){$('payFx').classList.remove('open','card','cash')}
-$('pfOk').addEventListener('click',()=>{closePayFx();finishBill()});
+function closePayFx(){$('payFx').classList.remove('open','card','cash','done')}
+let payCur=null;
+let doneAt=0;
+$('pfOk').addEventListener('click',e=>{
+  e.stopPropagation();doneAt=Date.now();
+  const d=$('payFx'),card=d.classList.contains('card');
+  payCur=(!card&&CUR[curIdx].c!=='EUR')?{c:CUR[curIdx].c,v:Math.round(curAmount(lastBill.total,CUR[curIdx].c)*100)/100}:null;
+  $('pfDoneAmt').textContent=fmt(lastBill?lastBill.total:0)+' · '+(card?'Karte':'Bar'+(payCur?' in '+CUR[curIdx].c:''));
+  d.classList.remove('card','cash');void d.offsetWidth;d.classList.add('done');
+  try{navigator.vibrate&&navigator.vibrate([12,60,18])}catch(e){}
+  setTimeout(()=>{if(d.classList.contains('done')){closePayFx();finishBill()}},1700);
+});
+$('payFx').addEventListener('click',e=>{if($('payFx').classList.contains('done')&&Date.now()-doneAt>400){closePayFx();finishBill()}});
 $('pfBack').addEventListener('click',()=>{closePayFx();payMethod=null;markPay()});
 $('mtrEnd').addEventListener('click',endTrip);
 $('billOrdered').addEventListener('click',()=>{if(!M)return;M.ordered=!M.ordered;fillBill()});
@@ -2101,7 +2206,7 @@ $('billPax').addEventListener('click',()=>{if(!M)return;M.pax=!M.pax;fillBill()}
 function finishBill(){
   if(!payMethod||!$('bill').classList.contains('open'))return;
   $('bill').classList.remove('open');
-  if(M&&lastBill)saveTrip(M,lastBill,lastBill.total,payMethod);
+  if(M&&lastBill){saveTrip(M,lastBill,lastBill.total,payMethod);if(payCur){const tr=store.data.trips[0];if(tr){tr.cur=payCur;store.save()}}payCur=null}
   M=null;resetAfterTrip();setMsg('');
 }
 $('billOk').addEventListener('click',finishBill);
@@ -2237,7 +2342,7 @@ document.querySelectorAll('[data-storno]').forEach(b=>b.addEventListener('click'
 /* Android-Zurück-Taste: erst Fenster/Vorschläge schließen, dann Ziel zurücksetzen, erst dann App verlassen */
 window.__back=function(){
   if($('order').classList.contains('show')){hideOrder();return true}
-  if($('payFx').classList.contains('open')){$('pfBack').click();return true}
+  if($('payFx').classList.contains('open')){if($('payFx').classList.contains('done')){closePayFx();finishBill()}else $('pfBack').click();return true}
   const closable=['help','prof','dlg','upd'];
   for(const id of closable){if($(id).classList.contains('open')){if(id==='prof')closeMenu();else $(id).classList.remove('open');return true}}
   if($('bill').classList.contains('open')||$('endDlg').classList.contains('open'))return true;
