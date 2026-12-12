@@ -384,6 +384,14 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 .nav-mute.off{color:var(--sub)}
 .nav-end{flex:none;padding:0 22px}
 .nav-center{position:fixed;z-index:8;right:max(12px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 102px)}
+/* Während der Fahrt kein Glas-Unschärfe-Effekt: der bremst Android-WebView über der bewegten Karte stark und malt Teile nicht */
+body.nav .glass,body.meter .glass{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--solid)!important}
+/* Ansicht: Fahrtrichtung oben (Karte dreht sich) */
+.nav-view{position:fixed;z-index:8;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 112px);display:none;font-weight:800;font-size:15px;color:var(--ink)}
+body.nav .nav-view{display:grid}
+.nav-view svg{width:22px;height:22px;transition:transform .3s}
+body.headup #map{inset:auto;left:50%;top:50%;width:var(--diag);height:var(--diag);transform:translate(-50%,-50%) rotate(var(--rot,0deg));transition:transform .9s linear;will-change:transform}
+body.headup.zooming #map{transition:none}
 .navme{width:36px;height:36px;transition:transform .4s}
 .navme svg{width:36px;height:36px;display:block;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
 
@@ -480,6 +488,7 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
   <button class="nav-mute" id="navMute" aria-label="Sprachansage"></button>
   <button class="help-btn" data-help aria-label="Hilfe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.3-2.6 4M12 17.6v.1"/></svg></button>
 </div>
+<button class="round glass nav-view" id="navView" aria-label="Kartenansicht"></button>
 <button class="round glass nav-center" id="navCenter" aria-label="Zentrieren">
   <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg>
 </button>
@@ -1238,16 +1247,17 @@ async function getRoute(a,b,withSteps){
 
 
 // Route zeichnen: blau, Stau-Abschnitte orange/rot
+const routeRenderer=L.svg({padding:1.2});
 function drawRoute(ll,jams,w){
   const g=L.featureGroup();
-  L.polyline(ll,{color:'#fff',weight:w+4,opacity:.95}).addTo(g);
-  L.polyline(ll,{color:getComputedStyle(document.documentElement).getPropertyValue('--route').trim()||'#0a84ff',weight:w,opacity:1}).addTo(g);
+  L.polyline(ll,{renderer:routeRenderer,color:'#fff',weight:w+4,opacity:.95}).addTo(g);
+  L.polyline(ll,{renderer:routeRenderer,color:getComputedStyle(document.documentElement).getPropertyValue('--route').trim()||'#0a84ff',weight:w,opacity:1}).addTo(g);
   (jams||[]).forEach(j=>{
     if(!(j.e>j.s))return;
     const part=ll.slice(Math.max(0,j.s),Math.min(ll.length,j.e+1));
     if(part.length<2)return;
     const col=(j.cat==='ROAD_CLOSURE'||j.mag===4)?'#8e1b1b':j.mag>=3?'#ff3b30':j.mag>=1?'#ff9f0a':'#ffcc00';
-    L.polyline(part,{color:col,weight:w,opacity:1,lineCap:'round'}).addTo(g);
+    L.polyline(part,{renderer:routeRenderer,color:col,weight:w,opacity:1,lineCap:'round'}).addTo(g);
   });
   return g.addTo(map);
 }
@@ -1522,7 +1532,14 @@ function manIcon(st){
   const m=st.maneuver||{},t=m.type,mod=m.modifier||'straight';
   const open='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">';
   if(t==='arrive')return '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
-  if(t==='roundabout'||t==='rotary')return open+'<circle cx="12" cy="9" r="4.5"/><path d="M12 20v-6.5M15.4 5.6 19 2M15 2h4v4"/></svg>';
+  if(t==='roundabout'||t==='rotary'){
+    // Kreisverkehr: Ring, Einfahrt von unten, Ausfahrt je nach Nummer (1 rechts, 2 gerade, 3 links …)
+    const ex=m.exit||2,a=(ex===1?70:ex===2?0:ex===3?-70:-135)*Math.PI/180;
+    const sx=12+4.5*Math.sin(a),sy=10.5-4.5*Math.cos(a),ex2=12+9.5*Math.sin(a),ey2=10.5-9.5*Math.cos(a);
+    const hx=Math.sin(a),hy=-Math.cos(a),px=-hy,py=hx,f=v=>v.toFixed(2);
+    const head=`M${f(ex2-hx*3.2+px*2.6)} ${f(ey2-hy*3.2+py*2.6)}L${f(ex2)} ${f(ey2)}L${f(ex2-hx*3.2-px*2.6)} ${f(ey2-hy*3.2-py*2.6)}`;
+    return open+'<circle cx="12" cy="10.5" r="4.5" stroke-opacity=".55"/><path d="M12 22.5V15"/>'+`<path d="M${f(sx)} ${f(sy)}L${f(ex2)} ${f(ey2)}"/><path d="${head}"/></svg>`;
+  }
   let k='straight';
   if(mod==='uturn')k='uturn';else if(mod.indexOf('sharp')===0)k='sharp';else if(mod.indexOf('slight')===0)k='slight';else if(mod==='right'||mod==='left')k='right';
   const path='<path d="'+MANP[k]+'"/>';
@@ -1643,7 +1660,7 @@ function onPos(pos){
     }else NAV.marker.setLatLng([lat,lon]);
     const el=NAV.marker.getElement&&NAV.marker.getElement();
     if(el&&el.firstChild){carHeading=NAV.heading;setRot(el.firstChild,NAV.heading)}
-    if(NAV.follow)followTo(lat,lon,Math.max(map.getZoom(),16));
+    if(NAV.follow)navFollow(lat,lon);
   }else{
     if(!NAV.last)return;
     ({lat,lon,acc,speed}=NAV.last);
@@ -1673,6 +1690,58 @@ function onPos(pos){
   $('navRest').textContent=NAV.pickup?Math.max(1,Math.round(sec/60))+' min':'Ankunft · '+Math.max(1,Math.round(sec/60))+' min · '+kmTxt(remain/1000);
   speakFor(i,st,dist,speed);
 }
+/* ---------- Kartenansicht in der Navigation: Fahrtrichtung oben oder Norden oben ---------- */
+let rotNow=0;
+function navView(){return store.data.navView==='north'?'north':'head'}
+function setHeadup(on){
+  const b=document.body,was=b.classList.contains('headup');
+  if(on===was)return;
+  if(on){
+    document.documentElement.style.setProperty('--diag',Math.ceil(Math.hypot(innerWidth,innerHeight))+'px');
+    b.classList.add('headup');
+    ['dragging','touchZoom','doubleClickZoom','scrollWheelZoom','boxZoom','keyboard'].forEach(h=>map[h]&&map[h].disable());
+  }else{
+    b.classList.remove('headup');rotNow=0;document.documentElement.style.setProperty('--rot','0deg');
+    ['dragging','touchZoom','doubleClickZoom','scrollWheelZoom','boxZoom','keyboard'].forEach(h=>map[h]&&map[h].enable());
+  }
+  try{map.invalidateSize({pan:false})}catch(e){}
+}
+function setMapRot(deg){
+  const d=((-deg-rotNow)%360+540)%360-180;rotNow+=d;
+  document.documentElement.style.setProperty('--rot',rotNow+'deg');
+}
+function navFollow(lat,lon){
+  const z=Math.max(map.getZoom(),16);
+  if(navView()==='head'){
+    setHeadup(true);
+    const h=NAV.heading||0;setMapRot(h);
+    // Auto im unteren Drittel, Blick nach vorne
+    try{
+      const off=innerHeight*0.2,r=h*Math.PI/180;
+      const p=map.project([lat,lon],z).add([Math.sin(r)*off,-Math.cos(r)*off]);
+      const c=map.unproject(p,z);followTo(c.lat,c.lng,z);
+    }catch(e){followTo(lat,lon,z)}
+  }else{setHeadup(false);followTo(lat,lon,z)}
+}
+function viewIcon(){
+  $('navView').innerHTML=navView()==='head'
+    ?'<svg viewBox="0 0 24 24" fill="#0a84ff"><path d="M12 2 5 21l7-4 7 4z"/></svg>'
+    :'<span>N</span>';
+  $('navView').setAttribute('aria-label',navView()==='head'?'Fahrtrichtung oben – tippen für Norden oben':'Norden oben – tippen für Fahrtrichtung oben');
+}
+$('navView').addEventListener('click',()=>{
+  store.data.navView=navView()==='head'?'north':'head';store.save();viewIcon();
+  NAV.follow=true;document.body.classList.remove('free');
+  if(navView()==='north')setHeadup(false);
+  if(NAV.last)navFollow(NAV.last.lat,NAV.last.lon);
+  setMsg(navView()==='head'?'Fahrtrichtung oben':'Norden oben');setTimeout(()=>{if(/oben$/.test($('msg').textContent))setMsg('')},1500);
+});
+// Karte berühren in der gedrehten Ansicht → frei verschieben (Norden oben), Zentrieren-Knopf holt zurück
+$('map').addEventListener('pointerdown',()=>{
+  if(NAV.on&&document.body.classList.contains('headup')){NAV.follow=false;setHeadup(false);document.body.classList.add('free')}
+},true);
+viewIcon();
+addEventListener('resize',()=>{if(document.body.classList.contains('headup')){document.documentElement.style.setProperty('--diag',Math.ceil(Math.hypot(innerWidth,innerHeight))+'px');try{map.invalidateSize({pan:false})}catch(e){}}});
 function arrive(){
   NAV.arrived=true;
   if(NAV.watch!==null){navigator.geolocation.clearWatch(NAV.watch);NAV.watch=null}
@@ -1714,7 +1783,7 @@ function startNav(opt){
 }
 function stopNav(skipRoute){
   if(NAV.watch!==null){navigator.geolocation.clearWatch(NAV.watch);NAV.watch=null}
-  NAV.on=false;NAV.arrived=false;hush();keepAwake(false);
+  NAV.on=false;NAV.arrived=false;hush();keepAwake(false);setHeadup(false);
   if(NAV.line){map.removeLayer(NAV.line);map.removeLayer(NAV.casing);NAV.line=NAV.casing=null}
   if(NAV.marker){map.removeLayer(NAV.marker);NAV.marker=null}
   NAV.pts=[];
@@ -1740,7 +1809,7 @@ async function startPendingTrip(){
   if(lastRoute)startNav();
 }
 $('navMute').addEventListener('click',()=>{NAV.voice=!NAV.voice;store.data.voice=NAV.voice;store.save();muteIcon();if(!NAV.voice)hush();else say('Sprachansage an')});
-$('navCenter').addEventListener('click',()=>{NAV.follow=true;document.body.classList.remove('free');if(NAV.last)map.setView([NAV.last.lat,NAV.last.lon],17)});
+$('navCenter').addEventListener('click',()=>{NAV.follow=true;document.body.classList.remove('free');if(NAV.last){map.setView([NAV.last.lat,NAV.last.lon],17,{animate:false});navFollow(NAV.last.lat,NAV.last.lon)}});
 map.on('dragstart',()=>{if(NAV.on){NAV.follow=false;document.body.classList.add('free')}});
 
 /* ---------- Taxameter (live) ---------- */
