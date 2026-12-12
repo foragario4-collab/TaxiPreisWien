@@ -2270,10 +2270,14 @@ function chime(){
   try{if(navigator.vibrate)navigator.vibrate([60,60,60])}catch(e){}
 }
 let nextOrderT=null;
+// Ein Auftrag pro Minute, zu einer zufälligen Sekunde in dieser Minute (z. B. 0:20, dann 1:01, dann 2:47 …)
+let orderSlot=0;
 function queueNextOrder(){
   clearTimeout(nextOrderT);
-  // nach dem Ende eines Auftrags 6–20 s Pause → mit 15 s Anzeige im Schnitt 2–3 pro Minute
-  nextOrderT=setTimeout(()=>{if(document.visibilityState==='visible')showDemoOrder();else queueNextOrder()},6000+Math.random()*14000);
+  const now=Date.now();
+  if(!orderSlot||orderSlot+60000<now)orderSlot=now;else orderSlot+=60000;
+  const at=Math.max(now+15000,orderSlot+Math.random()*60000);
+  nextOrderT=setTimeout(()=>{if(document.visibilityState==='visible')showDemoOrder();else queueNextOrder()},at-now);
 }
 function hideOrder(){const was=$('order').classList.contains('show');$('order').classList.remove('show');clearTimeout(orderTimer);demoOrder=null;if(was)queueNextOrder()}
 async function showDemoOrder(){
