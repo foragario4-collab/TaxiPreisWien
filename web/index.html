@@ -154,7 +154,9 @@ button{font-family:inherit}
 .price .lbl{display:none}
 .price{align-items:center;padding:18px 20px}
 .price .big{font-size:clamp(44px,13vw,60px);font-weight:800;line-height:1.02;letter-spacing:-.02em;white-space:nowrap}
-.price .meta{text-align:right;font-weight:700;font-size:19px;line-height:1.3;white-space:nowrap}
+.price .meta{flex:none;text-align:right;font-weight:700;font-size:19px;line-height:1.3;white-space:nowrap}
+.price>div:first-child{flex:1;min-width:0}
+.price .big,.bill-price{overflow:hidden}
 .price .meta #pmin{font-size:22px;font-weight:800}
 .price .meta span{display:block}
 .result.pausch .band{display:none}
@@ -746,6 +748,17 @@ body.headup.zooming #map{transition:none}
 <script>
 {
 const $=id=>document.getElementById(id);
+// Große Beträge verkleinern, damit nichts überlappt oder abgeschnitten wird (z. B. € 1.250,60)
+function fitText(el,box){
+  if(!el)return;el.style.fontSize='';
+  const avail=(box||el).clientWidth-(box?[...box.children].filter(c=>c!==el).reduce((a,c)=>a+c.offsetWidth+8,0):0);
+  const need=box?el.getBoundingClientRect().width:el.scrollWidth;
+  if(avail>0&&need>avail+1)el.style.fontSize=Math.floor(parseFloat(getComputedStyle(el).fontSize)*avail/need*0.97)+'px';
+}
+function fitSvgText(t,maxW,base){
+  t.setAttribute('font-size',base);
+  try{const w=t.getComputedTextLength();if(w>maxW)t.setAttribute('font-size',(base*maxW/w).toFixed(1))}catch(e){}
+}
 const VIENNA=[48.2082,16.3738];
 const ICONS={
   home:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></svg>',
@@ -1417,7 +1430,7 @@ function showPrice(){
     :p.outside
       ?'In Wien gilt der Wiener Taxitarif. Ab der Stadtgrenze wird der Taxameter-Betrag doppelt gerechnet. Außerhalb Wiens ist der Preis frei vereinbar – vor der Fahrt mit dem Fahrgast ausmachen.'
       :NOTE_WIEN;
-  $('pbig').textContent=fmt(lastRoute.price);
+  $('pbig').textContent=fmt(lastRoute.price);fitText($('pbig'));requestAnimationFrame(()=>fitText($('pbig')));
   $('result').classList.toggle('pausch',!!lastRoute.pauschal);
   $('pkm').textContent=kmTxt(km);
   $('pmin').textContent='ca. '+Math.max(1,Math.round(min))+' min';
@@ -1869,6 +1882,7 @@ $('map').addEventListener('pointerdown',()=>{
   if(NAV.on&&document.body.classList.contains('headup')){NAV.follow=false;setHeadup(false);document.body.classList.add('free')}
 },true);
 viewIcon();
+addEventListener('resize',()=>{fitText($('pbig'));fitText($('billPrice'))});
 addEventListener('resize',()=>{if(document.body.classList.contains('headup')){document.documentElement.style.setProperty('--diag',Math.ceil(Math.hypot(innerWidth,innerHeight))+'px');try{map.invalidateSize({pan:false})}catch(e){}}});
 function arrive(){
   NAV.arrived=true;
@@ -1987,7 +2001,7 @@ function mRender(){
   const ff=mFun(),live=f20(mLive()*ff),txt=fmt(live);
   const air=M.destAirport,add=f20((T.flughafenRueckfahrt+T.flughafenTicket)*ff);
   document.body.classList.toggle('air',air);
-  $('mtrPrice').textContent=txt;
+  if($('mtrPrice').textContent!==txt){$('mtrPrice').textContent=txt;fitText($('mtrPrice'),$('mtrPrice').parentElement)}
   $('mtrAdd').textContent=air?'+ '+add.toFixed(2).replace('.',','):'';
   $('mtrTot').classList.toggle('show',air);
   $('mtrTotV').textContent=air?fmt(live+add):'';
@@ -2078,7 +2092,7 @@ function meterBill(){
 function fillBill(){
   const b=meterBill();if(!b)return;
   lastBill=b;
-  $('billPrice').textContent=fmt(b.total);
+  $('billPrice').textContent=fmt(b.total);fitText($('billPrice'));requestAnimationFrame(()=>fitText($('billPrice')));
   $('billMeta').textContent=b.meta;
   // Gilt der vereinbarte Preis, spielen die Zuschläge keine Rolle → nicht gedrückt, ausgegraut
   const fixWins=b.rows.some(r=>!r[2]&&(r[0]==='Vereinbarter Fixpreis'||r[0]==='Pauschalpreis (vereinbart)'));
@@ -2163,7 +2177,7 @@ function showCur(i,anim){
   [...t.children].forEach((c,j)=>c.classList.toggle('on',j===curIdx));
   const k=CUR[curIdx],eur=lastBill?lastBill.total:0;
   $('curName').textContent=k.n;
-  $('pfAmt2').textContent=(k.c==='EUR'?'':'≈ ')+fmtCur(curAmount(eur,k.c),k);
+  $('pfAmt2').textContent=(k.c==='EUR'?'':'≈ ')+fmtCur(curAmount(eur,k.c),k);fitText($('pfAmt2'));
   if(k.c==='EUR')$('curRate').textContent='Zum Wechseln nach links oder rechts wischen';
   else{const r=(rates&&rates[k.c])||RATE_FB[k.c];
     $('curRate').textContent='1 € = '+r.toLocaleString('de-AT',{maximumFractionDigits:4})+' '+k.s+(ratesLive&&rates&&rates[k.c]?' · EZB-Kurs'+(ratesDate?' vom '+ratesDate.split('-').reverse().join('.'):''):' · ungefährer Kurs')}
@@ -2184,6 +2198,8 @@ function openPayFx(){
   $('pfAmt1').textContent=amt;$('pfScreenAmt').textContent=amt;
   $('pfOk').textContent=card?'Zahlung erhalten':'Betrag kassiert';
   const d=$('payFx');d.classList.remove('done');d.classList.toggle('card',card);d.classList.toggle('cash',!card);d.classList.add('open');
+  if(card)requestAnimationFrame(()=>fitSvgText($('pfScreenAmt'),92,19));
+  requestAnimationFrame(()=>{fitText($('pfAmt2'));});
   if(!card){showCur(0,false);loadRates().then(()=>{if(d.classList.contains('cash'))showCur(curIdx,true)})}
 }
 function closePayFx(){$('payFx').classList.remove('open','card','cash','done')}
