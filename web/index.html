@@ -451,12 +451,14 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 .nav-end{flex:none;padding:0 22px}
 .nav-center{position:fixed;z-index:8;right:max(12px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 102px)}
 /* Während der Fahrt kein Glas-Unschärfe-Effekt: der bremst Android-WebView über der bewegten Karte stark und malt Teile nicht */
+/* Leisten fest auf eigener Ebene – Android-WebView lässt sie sonst über der bewegten Karte flackern/verschwinden */
+.nav-top,.nav-bot,.mtr,.nav-view,.nav-center,.top{transform:translateZ(0);-webkit-backface-visibility:hidden;backface-visibility:hidden}
 body.nav .glass,body.meter .glass{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--solid)!important}
 /* Ansicht: Fahrtrichtung oben (Karte dreht sich) */
 .nav-view{position:fixed;z-index:8;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 112px);display:none;font-weight:800;font-size:15px;color:var(--ink)}
 body.nav .nav-view{display:grid}
 .nav-view svg{width:22px;height:22px;transition:transform .3s}
-body.headup #map{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);will-change:transform}
+body.headup #map{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%)}
 body.headup.zooming #map{transition:none}
 .navme{width:36px;height:36px;transition:transform .4s}
 .navme svg{width:36px;height:36px;display:block;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
@@ -954,7 +956,7 @@ function useTiles(i){
   tileIdx=i;
   let err=0,ok=0;
   const t=TILES[i];
-  tileLayer=L.tileLayer(t.url,{...t.opt,className:(t.inv&&dark)?'base-dark':'',zIndex:1,updateWhenIdle:false,updateInterval:120,keepBuffer:6}).addTo(map);
+  tileLayer=L.tileLayer(t.url,{...t.opt,className:(t.inv&&dark)?'base-dark':'',zIndex:1,updateWhenIdle:false,updateInterval:150,keepBuffer:2}).addTo(map);
   tileLayer.on('tileload',()=>{ok++});
   tileLayer.on('tileerror',()=>{
     err++;

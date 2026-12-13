@@ -1,5 +1,5 @@
 // Offline-Cache für die App-Hülle. Karte, Suche und Route brauchen Internet.
-const CACHE = 'taxipreis-v68';
+const CACHE = 'taxipreis-v69';
 const SHELL = [
   './vendor/flags/eu.svg','./vendor/flags/us.svg','./vendor/flags/gb.svg','./vendor/flags/gb-wls.svg','./vendor/flags/gb-sct.svg','./vendor/flags/gb-eng.svg','./vendor/flags/ch.svg','./vendor/flags/cn.svg','./vendor/flags/jp.svg','./vendor/flags/kr.svg','./vendor/flags/in.svg','./vendor/flags/ae.svg','./vendor/flags/sa.svg','./vendor/flags/tr.svg','./vendor/flags/ca.svg','./vendor/flags/au.svg','./vendor/flags/se.svg','./vendor/flags/no.svg','./vendor/flags/dk.svg','./vendor/flags/pl.svg','./vendor/flags/cz.svg','./vendor/flags/hu.svg','./vendor/flags/ro.svg','./vendor/flags/ba.svg','./vendor/flags/rs.svg',
   './',
