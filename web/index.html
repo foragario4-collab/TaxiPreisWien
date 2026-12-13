@@ -307,11 +307,13 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .cur-track{position:absolute;top:0;left:50%;height:100%;display:flex;align-items:center;transition:transform .38s cubic-bezier(.2,.8,.2,1)}
 .cur-track.drag{transition:none}
 .cur{flex:none;width:118px;height:150px;display:grid;place-items:center}
-.cur i{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;color:#fff;font-size:40px;background:linear-gradient(135deg,#8e8e93,#636366);transform:scale(.72);opacity:.45;transition:transform .38s cubic-bezier(.2,.8,.2,1),opacity .38s,box-shadow .38s,background .38s}
-.cur i.sm{font-size:28px}
-.cur i{position:relative}
-.cf{position:absolute;right:-2px;bottom:-2px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:24px;line-height:1;background:var(--solid);box-shadow:0 2px 8px rgba(0,0,0,.25);overflow:hidden}
-.cur.on i{transform:scale(1);opacity:1;background:linear-gradient(135deg,#3ddc6a,#1a9445);box-shadow:0 0 0 6px rgba(52,199,89,.16),0 14px 34px rgba(34,169,79,.45)}
+.cur i{position:relative;width:104px;height:104px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-style:normal;background:#2c2c2e;transform:scale(.7);opacity:.5;filter:saturate(.75);transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .32s,filter .32s,box-shadow .32s;box-shadow:0 6px 16px rgba(0,0,0,.18)}
+.cur i img,.cur i .fe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.cur i .fe{display:grid;place-items:center;font-size:150px;line-height:1}
+.cur i::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 50% 45%,rgba(0,0,0,.18),rgba(0,0,0,.42));box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),inset 0 2px 6px rgba(255,255,255,.25)}
+.cur i b{position:relative;z-index:1;color:#fff;font-weight:800;font-size:44px;letter-spacing:-.02em;text-shadow:0 2px 10px rgba(0,0,0,.45),0 1px 2px rgba(0,0,0,.5)}
+.cur i.sm b{font-size:28px}
+.cur.on i{transform:scale(1);opacity:1;filter:none;box-shadow:0 0 0 4px var(--solid),0 0 0 7px #34c759,0 16px 34px rgba(34,169,79,.42)}
 /* Fertig: Haken */
 .pf-check{width:132px;height:132px;display:block;margin:8px auto 10px}
 .ck-c{fill:none;stroke:#34c759;stroke-width:6;stroke-dasharray:330;stroke-dashoffset:330;transform:rotate(-90deg);transform-origin:center}
@@ -2151,31 +2153,31 @@ $('paySeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 // Karte: Animation „Karte ans Gerät halten“ → Fahrer bestätigt, wenn das Kartengerät die Zahlung zeigt
 // Bar: Währung wischen (€, $, £ …), Betrag umgerechnet → „Betrag kassiert“ → „Fahrt abgeschlossen“ mit Haken
 const CUR=[
-  {c:'EUR',s:'€',f:'🇪🇺',n:'Euro'},
-  {c:'USD',s:'$',f:'🇺🇸',n:'US-Dollar'},
-  {c:'GBP',s:'£',f:'🇬🇧',n:'Britisches Pfund'},
-  {c:'GBP',s:'£',f:'🏴\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}',n:'Pfund · Wales'},
-  {c:'GBP',s:'£',f:'🏴\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}',n:'Pfund · Schottland'},
-  {c:'GBP',s:'£',f:'🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}',n:'Pfund · England'},
-  {c:'CHF',s:'CHF',f:'🇨🇭',n:'Schweizer Franken',sm:1},
-  {c:'CNY',s:'¥',f:'🇨🇳',n:'Chinesischer Yuan'},
-  {c:'JPY',s:'¥',f:'🇯🇵',n:'Japanischer Yen'},
-  {c:'KRW',s:'₩',f:'🇰🇷',n:'Südkoreanischer Won'},
-  {c:'INR',s:'₹',f:'🇮🇳',n:'Indische Rupie'},
-  {c:'AED',s:'AED',f:'🇦🇪',n:'VAE-Dirham',sm:1},
-  {c:'SAR',s:'SAR',f:'🇸🇦',n:'Saudi-Riyal',sm:1},
-  {c:'TRY',s:'₺',f:'🇹🇷',n:'Türkische Lira'},
-  {c:'CAD',s:'C$',f:'🇨🇦',n:'Kanadischer Dollar',sm:1},
-  {c:'AUD',s:'A$',f:'🇦🇺',n:'Australischer Dollar',sm:1},
-  {c:'SEK',s:'kr',f:'🇸🇪',n:'Schwedische Krone',sm:1},
-  {c:'NOK',s:'kr',f:'🇳🇴',n:'Norwegische Krone',sm:1},
-  {c:'DKK',s:'kr',f:'🇩🇰',n:'Dänische Krone',sm:1},
-  {c:'PLN',s:'zł',f:'🇵🇱',n:'Polnischer Złoty',sm:1},
-  {c:'CZK',s:'Kč',f:'🇨🇿',n:'Tschechische Krone',sm:1},
-  {c:'HUF',s:'Ft',f:'🇭🇺',n:'Ungarischer Forint',sm:1},
-  {c:'RON',s:'lei',f:'🇷🇴',n:'Rumänischer Leu',sm:1},
-  {c:'BAM',s:'KM',f:'🇧🇦',n:'Konvertible Mark',sm:1},
-  {c:'RSD',s:'din',f:'🇷🇸',n:'Serbischer Dinar',sm:1}];
+  {c:'EUR',s:'€',f:'🇪🇺',n:'Euro',fl:'eu'},
+  {c:'USD',s:'$',f:'🇺🇸',n:'US-Dollar',fl:'us'},
+  {c:'GBP',s:'£',f:'🇬🇧',n:'Britisches Pfund',fl:'gb'},
+  {c:'GBP',s:'£',f:'🏴\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}',n:'Pfund · Wales',fl:'gb-wls'},
+  {c:'GBP',s:'£',f:'🏴\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}',n:'Pfund · Schottland',fl:'gb-sct'},
+  {c:'GBP',s:'£',f:'🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}',n:'Pfund · England',fl:'gb-eng'},
+  {c:'CHF',s:'CHF',f:'🇨🇭',n:'Schweizer Franken',fl:'ch',sm:1},
+  {c:'CNY',s:'¥',f:'🇨🇳',n:'Chinesischer Yuan',fl:'cn'},
+  {c:'JPY',s:'¥',f:'🇯🇵',n:'Japanischer Yen',fl:'jp'},
+  {c:'KRW',s:'₩',f:'🇰🇷',n:'Südkoreanischer Won',fl:'kr'},
+  {c:'INR',s:'₹',f:'🇮🇳',n:'Indische Rupie',fl:'in'},
+  {c:'AED',s:'AED',f:'🇦🇪',n:'VAE-Dirham',fl:'ae',sm:1},
+  {c:'SAR',s:'SAR',f:'🇸🇦',n:'Saudi-Riyal',fl:'sa',sm:1},
+  {c:'TRY',s:'₺',f:'🇹🇷',n:'Türkische Lira',fl:'tr'},
+  {c:'CAD',s:'C$',f:'🇨🇦',n:'Kanadischer Dollar',fl:'ca',sm:1},
+  {c:'AUD',s:'A$',f:'🇦🇺',n:'Australischer Dollar',fl:'au',sm:1},
+  {c:'SEK',s:'kr',f:'🇸🇪',n:'Schwedische Krone',fl:'se',sm:1},
+  {c:'NOK',s:'kr',f:'🇳🇴',n:'Norwegische Krone',fl:'no',sm:1},
+  {c:'DKK',s:'kr',f:'🇩🇰',n:'Dänische Krone',fl:'dk',sm:1},
+  {c:'PLN',s:'zł',f:'🇵🇱',n:'Polnischer Złoty',fl:'pl',sm:1},
+  {c:'CZK',s:'Kč',f:'🇨🇿',n:'Tschechische Krone',fl:'cz',sm:1},
+  {c:'HUF',s:'Ft',f:'🇭🇺',n:'Ungarischer Forint',fl:'hu',sm:1},
+  {c:'RON',s:'lei',f:'🇷🇴',n:'Rumänischer Leu',fl:'ro',sm:1},
+  {c:'BAM',s:'KM',f:'🇧🇦',n:'Konvertible Mark',fl:'ba',sm:1},
+  {c:'RSD',s:'din',f:'🇷🇸',n:'Serbischer Dinar',fl:'rs',sm:1}];
 // Ersatzkurse ohne Internet (ungefähr); BAM ist fest an den Euro gebunden, AED/SAR fest an den Dollar
 const RATE_FB={USD:1.05,GBP:0.83,CHF:0.94,CNY:7.6,JPY:160,KRW:1500,INR:89,AED:3.86,SAR:3.94,TRY:37,CAD:1.48,AUD:1.62,SEK:11.5,NOK:11.7,DKK:7.46,PLN:4.27,CZK:25.2,HUF:410,RON:4.97,BAM:1.95583,RSD:117.2};
 const PEG={AED:['USD',3.6725],SAR:['USD',3.75]};
@@ -2202,7 +2204,8 @@ function fmtCur(v,cur){
 // Endloser Kreis: die Liste liegt dreimal hintereinander, nach jedem Wischen springt sie unsichtbar zurück in die Mitte
 let curV=0;
 function buildCur(){
-  const one=k=>`<i class="${k.sm?'sm':''}">${k.s}<span class="cf">${k.f}</span></i>`;
+  // Flagge füllt den Kreis, das Währungszeichen liegt darüber; ohne Flaggen-Datei: Emoji-Flagge
+  const one=k=>`<i class="${k.sm?'sm':''}"><img src="vendor/flags/${k.fl}.svg" alt="" draggable="false" onerror="this.outerHTML='<span class=fe>${k.f}</span>'"><b>${k.s}</b></i>`;
   $('curTrack').innerHTML=[0,1,2].map(r=>CUR.map((k,i)=>`<div class="cur" data-v="${r*CUR.length+i}">${one(k)}</div>`).join('')).join('');
   $('curTrack').addEventListener('transitionend',e=>{if(e.target===$('curTrack'))recenterCur()});
 }
@@ -2216,8 +2219,10 @@ function recenterCur(){const N=CUR.length;if(curV<N||curV>=2*N){curV=N+curIdx;pl
 function showCur(i,anim,virt){
   const N=CUR.length;
   if(virt){curV=i;curIdx=((i%N)+N)%N}else{curIdx=((i%N)+N)%N;curV=N+curIdx}
-  placeCur(anim);
-  const k=CUR[curIdx],eur=lastBill?lastBill.total:0;
+  placeCur(anim);curText(curIdx);
+}
+function curText(i){
+  const k=CUR[i],eur=lastBill?lastBill.total:0;
   $('curName').textContent=k.n;
   $('pfAmt2').textContent=(k.c==='EUR'?'':'≈ ')+fmtCur(curAmount(eur,k.c),k);fitText($('pfAmt2'));
   if(k.c==='EUR')$('curRate').textContent='Zum Wechseln nach links oder rechts wischen';
@@ -2228,11 +2233,16 @@ buildCur();
 (function(){ // Wischen
   const w=$('curWrap'),t=$('curTrack');let x0=null,moved=0;
   w.addEventListener('pointerdown',e=>{x0=e.clientX;moved=0;t.classList.add('drag');try{w.setPointerCapture(e.pointerId)}catch(_){}});
-  w.addEventListener('pointermove',e=>{if(x0===null)return;moved=e.clientX-x0;t.style.transform=`translateX(${-(curV*118+59)+moved}px)`});
+  let liveV=null;
+  w.addEventListener('pointermove',e=>{if(x0===null)return;moved=e.clientX-x0;t.style.transform=`translateX(${-(curV*118+59)+moved}px)`;
+    // die Währung, die gerade in der Mitte ist, leuchtet schon beim Ziehen auf
+    const v=Math.round(curV-moved/118);if(v!==liveV){liveV=v;const N=CUR.length,i=((v%N)+N)%N;
+      [...t.children].forEach((c,j)=>c.classList.toggle('on',j===v));curText(i);try{if(Math.abs(moved)>10)navigator.vibrate&&navigator.vibrate(5)}catch(_){}}});
   const up=e=>{if(x0===null)return;t.classList.remove('drag');
-    if(Math.abs(moved)>24){showCur(curV+(moved<0?Math.max(1,Math.round(-moved/118)):-Math.max(1,Math.round(moved/118))),true,true);try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}
-    else{const c=e.target.closest&&e.target.closest('.cur');showCur(c?+c.dataset.v:curV,true,true)}
-    x0=null};
+    // loslassen: die Währung in der Mitte rastet ein (kleiner Wisch = eine weiter)
+    let v=Math.round(curV-moved/118);if(v===curV&&Math.abs(moved)>24)v=curV+(moved<0?1:-1);
+    if(Math.abs(moved)<=6){const c=e.target.closest&&e.target.closest('.cur');if(c)v=+c.dataset.v}
+    showCur(v,true,true);liveV=null;x0=null};
   w.addEventListener('pointerup',up);w.addEventListener('pointercancel',up);
 })();
 function openPayFx(){

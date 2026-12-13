@@ -42,6 +42,14 @@ jobs:
             "https://nominatim.openstreetmap.org/search?q=Terminal%203%2C%20Flughafen%20Wien&format=json&limit=5&viewbox=16.52,48.14,16.61,48.09&bounded=1" -o /tmp/vie.json \
             && python3 -c "import json;d=json.load(open('/tmp/vie.json'));t=[x for x in d if '3' in x.get('display_name','')] or d;x=t[0];json.dump({'lat':float(x['lat']),'lon':float(x['lon']),'name':x['display_name']},open('web/vendor/airport.json','w'));print('Flughafen-Punkt:',x['lat'],x['lon'],x['display_name'])" \
             || echo "Flughafen-Punkt fehlt – App nimmt Ersatzpunkt"
+          # runde Flaggen für die Währungsauswahl (Bezahlen bar)
+          mkdir -p web/vendor/flags
+          for c in eu us gb gb-wls gb-sct gb-eng ch cn jp kr in ae sa tr ca au se no dk pl cz hu ro ba rs; do
+            curl -fsSL --retry 3 "https://cdn.jsdelivr.net/npm/flag-icons@7/flags/1x1/$c.svg" -o "web/vendor/flags/$c.svg" \
+              || curl -fsSL --retry 3 "https://unpkg.com/flag-icons@7/flags/1x1/$c.svg" -o "web/vendor/flags/$c.svg" \
+              || echo "Flagge $c fehlt"
+          done
+          ls web/vendor/flags | wc -l
           ls -la web/vendor
 
       - name: Java 17
