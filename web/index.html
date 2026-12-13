@@ -456,7 +456,7 @@ body.nav .glass,body.meter .glass{backdrop-filter:none!important;-webkit-backdro
 .nav-view{position:fixed;z-index:8;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 112px);display:none;font-weight:800;font-size:15px;color:var(--ink)}
 body.nav .nav-view{display:grid}
 .nav-view svg{width:22px;height:22px;transition:transform .3s}
-body.headup #map{inset:auto;left:50%;top:50%;width:var(--diag);height:var(--diag);transform:translate(-50%,-50%) rotate(var(--rot,0deg));transition:transform .9s linear;will-change:transform}
+body.headup #map{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);will-change:transform}
 body.headup.zooming #map{transition:none}
 .navme{width:36px;height:36px;transition:transform .4s}
 .navme svg{width:36px;height:36px;display:block;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
@@ -954,7 +954,7 @@ function useTiles(i){
   tileIdx=i;
   let err=0,ok=0;
   const t=TILES[i];
-  tileLayer=L.tileLayer(t.url,{...t.opt,className:(t.inv&&dark)?'base-dark':'',zIndex:1}).addTo(map);
+  tileLayer=L.tileLayer(t.url,{...t.opt,className:(t.inv&&dark)?'base-dark':'',zIndex:1,updateWhenIdle:false,updateInterval:120,keepBuffer:6}).addTo(map);
   tileLayer.on('tileload',()=>{ok++});
   tileLayer.on('tileerror',()=>{
     err++;
@@ -1793,12 +1793,8 @@ function onPos(pos){
     if(hd!==null)NAV.heading=hd;
     NAV.last={lat,lon,acc,speed};
     state.from={lat,lon,label:'Mein Standort',gps:true};
-    if(!NAV.marker){
-      NAV.marker=L.marker([lat,lon],{icon:carIcon(),zIndexOffset:1000}).addTo(map);glide(NAV.marker);
-    }else NAV.marker.setLatLng([lat,lon]);
-    const el=NAV.marker.getElement&&NAV.marker.getElement();
-    if(el&&el.firstChild){carHeading=NAV.heading;setRot(el.firstChild,NAV.heading)}
-    if(NAV.follow)navFollow(lat,lon);
+    if(!NAV.marker)NAV.marker=L.marker([lat,lon],{icon:carIcon(),zIndexOffset:1000}).addTo(map);
+    carHeading=NAV.heading;camTarget(lat,lon,NAV.heading||0);
   }else{
     if(!NAV.last)return;
     ({lat,lon,acc,speed}=NAV.last);
@@ -1830,30 +1826,81 @@ function onPos(pos){
   speakFor(i,st,dist,speed);
 }
 /* ---------- Kartenansicht in der Navigation: Fahrtrichtung oben oder Norden oben ---------- */
+/* ---------- Eine einzige, flüssige Kamera für die Navigation ----------
+   Auto, Karte und Drehung laufen im selben Takt (60 Bilder/s) von GPS-Punkt zu GPS-Punkt –
+   vorher hatten Auto, Karte und Drehung je eine eigene Animation und sind gegeneinander geruckelt. */
+const MAPEL=document.getElementById('map');
+const CAM={from:null,to:null,t0:0,dur:1000,disp:null,raf:0,rot:0,lastFix:0,vh:innerHeight,tf:''};
+addEventListener('resize',()=>{CAM.vh=innerHeight});
+function camTarget(lat,lon,h){
+  const now=performance.now();
+  if(!CAM.disp)CAM.disp={lat,lon,h};
+  CAM.from={...CAM.disp};
+  // Richtung auf dem kürzesten Weg (359° → 1° dreht 2°, nicht 358°)
+  const dh=((h-CAM.from.h)%360+540)%360-180;
+  CAM.to={lat,lon,h:CAM.from.h+dh};
+  CAM.dur=CAM.lastFix?Math.min(1600,Math.max(400,now-CAM.lastFix)):600;
+  CAM.lastFix=now;CAM.t0=now;
+  if(!CAM.raf)CAM.raf=requestAnimationFrame(camFrame);
+}
+function camStop(){if(CAM.raf)cancelAnimationFrame(CAM.raf);CAM.raf=0;CAM.from=CAM.to=CAM.disp=null;CAM.lastFix=0;CAM.rot=0;CAM.tf='';MAPEL.style.transform=''}
+function camFrame(now){
+  CAM.raf=0;
+  if(!NAV.on||!CAM.to)return;
+  const k=Math.min(1,(now-CAM.t0)/CAM.dur),a=CAM.from,b=CAM.to;
+  const d={lat:a.lat+(b.lat-a.lat)*k,lon:a.lon+(b.lon-a.lon)*k,h:a.h+(b.h-a.h)*k};
+  CAM.disp=d;
+  try{
+    if(NAV.marker){
+      NAV.marker.setLatLng([d.lat,d.lon]);
+      const el=NAV.marker.getElement();
+      if(el){if(el.classList.contains('glide'))el.classList.remove('glide');const c=el.firstChild;if(c){const t='rotate('+d.h.toFixed(1)+'deg)';if(c.__t!==t){c.__t=t;c.style.transition='none';c.style.transform=t}}}
+    }
+    if(NAV.follow)camFollow(d);
+  }catch(e){}
+  CAM.raf=requestAnimationFrame(camFrame);
+}
+function camFollow(d){
+  const head=navView()==='head';
+  setHeadup(head);
+  if(map.getZoom()<16){map.setView([d.lat,d.lon],16,{animate:false});return}
+  let p=map.latLngToContainerPoint([d.lat,d.lon]);
+  if(head){
+    // Karte dreht sich mit, Auto im unteren Drittel
+    CAM.rot=-d.h;const tf='translate(-50%,-50%) rotate('+CAM.rot.toFixed(2)+'deg)';
+    if(tf!==CAM.tf){CAM.tf=tf;MAPEL.style.transform=tf}
+    const off=CAM.vh*0.2,r=d.h*Math.PI/180;p=p.add([Math.sin(r)*off,-Math.cos(r)*off]);
+  }else if(CAM.rot){CAM.rot=0;CAM.tf='';MAPEL.style.transform=''}
+  const sz=map.getSize(),dx=p.x-sz.x/2,dy=p.y-sz.y/2;
+  if(Math.abs(dx)<0.05&&Math.abs(dy)<0.05)return;
+  // ohne Runden (keine Ruckel-Pixel) und ohne bei jedem Bild alles neu zu zeichnen:
+  // Kacheln laden während der Bewegung, die Routenlinie wird 2–3× pro Sekunde nachgezogen
+  if(map._rawPanBy&&Math.abs(dx)<300&&Math.abs(dy)<300){
+    map._rawPanBy(L.point(dx,dy));map.fire('move');
+    const t=performance.now();if(t-(CAM.lastEnd||0)>400){CAM.lastEnd=t;map.fire('moveend')}
+  }else map.panBy([dx,dy],{animate:false});
+}
 let rotNow=0;
 function navView(){return store.data.navView==='north'?'north':'head'}
 function setHeadup(on){
   const b=document.body,was=b.classList.contains('headup');
   if(on===was)return;
   if(on){
-    document.documentElement.style.setProperty('--diag',Math.ceil(Math.hypot(innerWidth,innerHeight))+'px');
+    const dg=Math.ceil(Math.hypot(innerWidth,innerHeight))+'px';$('map').style.width=$('map').style.height=dg;
     b.classList.add('headup');
     ['dragging','touchZoom','doubleClickZoom','scrollWheelZoom','boxZoom','keyboard'].forEach(h=>map[h]&&map[h].disable());
   }else{
-    b.classList.remove('headup');rotNow=0;document.documentElement.style.setProperty('--rot','0deg');
+    b.classList.remove('headup');rotNow=0;CAM.rot=0;CAM.tf='';const m=$('map').style;m.transform=m.width=m.height='';
     ['dragging','touchZoom','doubleClickZoom','scrollWheelZoom','boxZoom','keyboard'].forEach(h=>map[h]&&map[h].enable());
   }
   try{map.invalidateSize({pan:false})}catch(e){}
 }
-function setMapRot(deg){
-  const d=((-deg-rotNow)%360+540)%360-180;rotNow+=d;
-  document.documentElement.style.setProperty('--rot',rotNow+'deg');
-}
 function navFollow(lat,lon){
+  if(CAM.disp){camFollow(CAM.disp);return}
   const z=Math.max(map.getZoom(),16);
   if(navView()==='head'){
     setHeadup(true);
-    const h=NAV.heading||0;setMapRot(h);
+    const h=NAV.heading||0;CAM.rot=-h;$('map').style.transform='translate(-50%,-50%) rotate('+CAM.rot+'deg)';
     // Auto im unteren Drittel, Blick nach vorne
     try{
       const off=innerHeight*0.2,r=h*Math.PI/180;
@@ -1887,7 +1934,7 @@ $('map').addEventListener('pointerdown',()=>{
 },true);
 viewIcon();
 addEventListener('resize',()=>{fitText($('pbig'));fitText($('billPrice'))});
-addEventListener('resize',()=>{if(document.body.classList.contains('headup')){document.documentElement.style.setProperty('--diag',Math.ceil(Math.hypot(innerWidth,innerHeight))+'px');try{map.invalidateSize({pan:false})}catch(e){}}});
+addEventListener('resize',()=>{if(document.body.classList.contains('headup')){const dg=Math.ceil(Math.hypot(innerWidth,innerHeight))+'px';$('map').style.width=$('map').style.height=dg;try{map.invalidateSize({pan:false})}catch(e){}}});
 function arrive(){
   NAV.arrived=true;
   if(NAV.watch!==null){navigator.geolocation.clearWatch(NAV.watch);NAV.watch=null}
@@ -1929,7 +1976,7 @@ function startNav(opt){
 }
 function stopNav(skipRoute){
   if(NAV.watch!==null){navigator.geolocation.clearWatch(NAV.watch);NAV.watch=null}
-  NAV.on=false;NAV.arrived=false;hush();keepAwake(false);setHeadup(false);
+  NAV.on=false;NAV.arrived=false;hush();keepAwake(false);camStop();setHeadup(false);
   if(NAV.line){map.removeLayer(NAV.line);map.removeLayer(NAV.casing);NAV.line=NAV.casing=null}
   if(NAV.marker){map.removeLayer(NAV.marker);NAV.marker=null}
   NAV.pts=[];
