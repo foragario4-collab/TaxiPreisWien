@@ -1,5 +1,5 @@
 // Offline-Cache für die App-Hülle. Karte, Suche und Route brauchen Internet.
-const CACHE = 'taxipreis-v69';
+const CACHE = 'taxipreis-v70';
 const SHELL = [
   './vendor/flags/eu.svg','./vendor/flags/us.svg','./vendor/flags/gb.svg','./vendor/flags/gb-wls.svg','./vendor/flags/gb-sct.svg','./vendor/flags/gb-eng.svg','./vendor/flags/ch.svg','./vendor/flags/cn.svg','./vendor/flags/jp.svg','./vendor/flags/kr.svg','./vendor/flags/in.svg','./vendor/flags/ae.svg','./vendor/flags/sa.svg','./vendor/flags/tr.svg','./vendor/flags/ca.svg','./vendor/flags/au.svg','./vendor/flags/se.svg','./vendor/flags/no.svg','./vendor/flags/dk.svg','./vendor/flags/pl.svg','./vendor/flags/cz.svg','./vendor/flags/hu.svg','./vendor/flags/ro.svg','./vendor/flags/ba.svg','./vendor/flags/rs.svg',
   './',
@@ -41,11 +41,20 @@ self.addEventListener('fetch', e => {
   // Seite und Einstellungen: zuerst Netz (für Updates), sonst Cache
   if (req.mode === 'navigate' || url.pathname.endsWith('/config.js')) {
     e.respondWith(
-      fetch(req).then(r => {
-        const copy = r.clone();
-        caches.open(CACHE).then(c => c.put(req.mode === 'navigate' ? './index.html' : req, copy));
-        return r;
-      }).catch(() => caches.match(req.mode === 'navigate' ? './index.html' : req))
+      (async () => {
+        const key = req.mode === 'navigate' ? './index.html' : req;
+        const live = fetch(req).then(r => {
+          // Fehlerseiten (404/500) nie als App speichern
+          if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(key, copy)); }
+          return r;
+        });
+        live.catch(() => {});
+        const hit = await caches.match(key);
+        if (!hit) return live;
+        // schlechtes Netz: nach 4 Sekunden die gespeicherte App zeigen
+        const slow = new Promise(res => setTimeout(() => res(hit), 4000));
+        return Promise.race([live.then(r => r.ok ? r : hit).catch(() => hit), slow]);
+      })()
     );
     return;
   }

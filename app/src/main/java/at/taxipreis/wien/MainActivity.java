@@ -18,6 +18,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.GeolocationPermissions;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -93,6 +94,19 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new AppBridge(), "AndroidApp");
 
         webView.setWebViewClient(new WebViewClient() {
+            // Android beendet bei wenig Speicher den Karten-Prozess: App neu aufbauen statt abstürzen,
+            // die laufende Fahrt wird danach aus dem Speicher fortgesetzt
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view == webView) {
+                    setContentView(new View(MainActivity.this));
+                    webView = null;
+                    view.destroy();
+                    if (!isFinishing()) recreate();
+                }
+                return true;
+            }
+
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
@@ -126,11 +140,8 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState);
-        } else {
-            webView.loadUrl(START_URL);
-        }
+        // Immer frisch laden – Fahrt und Einstellungen liegen im App-Speicher
+        webView.loadUrl(START_URL);
     }
 
     /* ---------- Brücke zur Web-App (In-App-Update) ---------- */
@@ -338,20 +349,14 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        webView.saveState(outState);
-    }
-
-    @Override
     protected void onResume() {
         super.onResume();
-        webView.onResume();
+        if (webView != null) webView.onResume();
     }
 
     @Override
     protected void onPause() {
-        webView.onPause();
+        if (webView != null) webView.onPause();
         super.onPause();
     }
 

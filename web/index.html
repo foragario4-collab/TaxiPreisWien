@@ -275,6 +275,8 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .pay-cash.on{filter:brightness(.92)}
 .help-btn{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:var(--field);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
 .help-btn svg{width:22px;height:22px}
+.flash{position:fixed;z-index:30;left:50%;top:42%;transform:translate(-50%,-50%);max-width:80vw;padding:11px 18px;border-radius:20px;background:rgba(20,20,22,.92);color:#fff;font:600 15px Inter,system-ui,sans-serif;text-align:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,visibility .2s}
+.flash.show{opacity:1;visibility:visible}
 /* Bezahl-Animation */
 #payFx{z-index:60}
 .pf-box{text-align:center;padding:24px 22px calc(18px + env(safe-area-inset-bottom))!important;max-width:420px}
@@ -744,6 +746,7 @@ body.headup.zooming #map{transition:none}
   </div>
 </div>
 
+<div class="flash" id="flash" role="status"></div>
 <div class="toast glass" id="toast"><span id="toastTxt">Neue Version verfügbar</span><button id="toastBtn">Neu laden</button></div>
 
 <script src="config.js"></script>
@@ -765,6 +768,17 @@ function fitSvgText(t,maxW,base){
   t.setAttribute('font-size',base);
   try{const w=t.getComputedTextLength();if(w>maxW)t.setAttribute('font-size',(base*maxW/w).toFixed(1))}catch(e){}
 }
+// Netz-Anfragen mit Zeitlimit: im Funkloch darf nichts ewig hängen
+function net(u,o,ms){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||12000);
+  return fetch(u,{...(o||{}),signal:c.signal}).then(async r=>{const b=await r.text();return {ok:r.ok,status:r.status,json:async()=>JSON.parse(b)}}).finally(()=>clearTimeout(t));
+}
+// Letzter GPS-Punkt, unabhängig vom eingetippten Abholort
+let lastGps=null,lastTickAt=0;
+const refPos=()=>state.from||lastGps;
+// Kurzer Hinweis, der auch während der Fahrt sichtbar ist
+let flashT=null;
+function flash(t){const e=$('flash');e.textContent=t;e.classList.add('show');clearTimeout(flashT);flashT=setTimeout(()=>e.classList.remove('show'),1800)}
 const VIENNA=[48.2082,16.3738];
 const ICONS={
   home:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></svg>',
@@ -866,13 +880,10 @@ function tierCost(a,b,t){
   const lo1=Math.min(a,5),hi1=Math.min(b,5);
   return Math.max(0,hi1-lo1)*t.km1+Math.max(0,b-Math.max(a,5))*t.km2;
 }
-// Zeilen mit Faktor umrechnen – Summe ist genau Faktor × alter Preis (20-Cent-Schritte), Rest in die größte Zeile
-function scaleRows(rows,ff){
-  const inc=rows.filter(r=>!r[2]);
-  const target=f20(inc.reduce((a,r)=>a+r[1],0)*ff);
-  rows.forEach(r=>{r[1]=f20(r[1]*ff)});
-  const now=inc.reduce((a,r)=>a+r[1],0);
-  if(inc.length){const big=inc.reduce((m,r)=>r[1]>m[1]?r:m);big[1]=Math.round((big[1]+target-now)*100)/100}
+// Premium: Aufschlag als eigene Zeile, Strecke und Zeit bleiben echt
+function addPremium(rows,ff){
+  const base=rows.filter(r=>!r[2]).reduce((a,r)=>a+r[1],0);
+  rows.push(['Premium-Aufschlag (+'+Math.round((ff-1)*100)+' %)',Math.round((f20(base*ff)-base)*100)/100,0]);
 }
 function priceMode(){const m=store.data.pmode;return m==='freunde'?'freunde':(m==='gesetz'||m==='aus')?'gesetz':(store.data.fun?'freunde':'gesetz')}
 function calcPrice(r){
@@ -913,15 +924,12 @@ function calcPrice(r){
     rows.push(['Flughafen: Rückfahrt',T.flughafenRueckfahrt]);
     rows.push(['Flughafen: Ticket',T.flughafenTicket]);
   }
-  // Preis-Modus: Gesetzlich = Fixpreis +20 % nach Wiener Taxitarif
-  //              Premium (aus) = Eco +20 %
-  //              Freunde   = +20 %, dann Wien ×1,5, raus und Flughafen ×2
+  // Eco = Wiener Taxitarif mit Fixpreis +20 %; Premium = Wien +50 %, raus und Flughafen +20 % darauf
   const pm=priceMode();
   rows.push(['Fixpreis-Aufschlag (+20 %)',round20(meterPart*0.2)]);
-  // Exklusiv = Wien +50 %, raus aus Wien und Flughafen +20 % auf den Eco-Preis; Eco = Wiener Taxitarif
   const ff=pm==='freunde'?((outside||toAirport)?1.2:1.5):1;
-  if(ff!==1)scaleRows(rows,ff);
-  return {mode,rows,total:round20(rows.reduce((s,x)=>s+x[1],0)),outside,toAirport};
+  if(ff!==1)addPremium(rows,ff);
+  return {mode,rows,total:round20(rows.reduce((s,x)=>s+x[1],0)),outside,toAirport,ff};
 }
 
 /* ---------- Karte ---------- */
@@ -957,11 +965,13 @@ function useTiles(i){
   let err=0,ok=0;
   const t=TILES[i];
   tileLayer=L.tileLayer(t.url,{...t.opt,className:(t.inv&&dark)?'base-dark':'',zIndex:1,updateWhenIdle:false,updateInterval:150,keepBuffer:2}).addTo(map);
-  tileLayer.on('tileload',()=>{ok++});
+  tileLayer.on('tileload',()=>{ok++;err=0});
   tileLayer.on('tileerror',()=>{
+    if(navigator.onLine===false)return;  // Funkloch ist kein Kartenfehler
     err++;
     // erst nach mehreren Fehlern wechseln – kurze Netz-Aussetzer am Handy sollen die TomTom-Karte nicht abschalten
-    if(err>=8&&ok===0){
+    if(err>=(ok?16:8)){
+      err=0;
       if(tileIdx<TILES.length-1)useTiles(tileIdx+1);
       else if(tilesFail){const f=tilesFail;tilesFail=null;f()}
     }
@@ -977,7 +987,8 @@ function tomtomList(){
   ];
 }
 function rasterBase(gen){
-  if(gen!==baseGen)return;
+  if(gen!==baseGen||(tileLayer&&!baseGL))return;
+  baseFallback=true;
   if(baseGL){try{map.removeLayer(baseGL)}catch(e){}baseGL=null}
   TILES=[{url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',opt:{maxZoom:19,attribution:'© OpenStreetMap'},inv:true}];useTiles(0);
 }
@@ -986,9 +997,20 @@ function glSupported(){
   try{const c=document.createElement('canvas');return !!(c.getContext('webgl2')||c.getContext('webgl'))}catch(e){return false}
 }
 let ttRetry=null;
-addEventListener('online',()=>{if(TT_KEY&&baseGL)initBase()});
-function initBase(){
+let baseFallback=false;
+addEventListener('online',()=>{if(!baseFallback)return;if(TT_KEY)ttProbe(baseGen);else initBase()});
+// Erst mit einer einzelnen Kachel prüfen, ob TomTom wieder geht – sonst würde die Karte bei jedem Versuch kurz verschwinden
+let ttWait=90000;
+function ttProbe(gen){
   clearTimeout(ttRetry);
+  if(gen!==baseGen||!TT_KEY)return;
+  const im=new Image();
+  im.onload=()=>{if(gen===baseGen){ttWait=90000;initBase()}};
+  im.onerror=()=>{if(gen!==baseGen)return;ttWait=Math.min(ttWait*2,1800000);ttRetry=setTimeout(()=>ttProbe(gen),ttWait)};
+  im.src=tomtomList()[0].url.replace('{z}','10').replace('{x}','558').replace('{y}','355')+'&t='+Date.now();
+}
+function initBase(){
+  clearTimeout(ttRetry);baseFallback=false;
   const gen=++baseGen;
   if(tileLayer){map.removeLayer(tileLayer);tileLayer=null}
   if(baseGL){try{map.removeLayer(baseGL)}catch(e){}baseGL=null}
@@ -998,9 +1020,9 @@ function initBase(){
     TILES=tomtomList();
     tilesFail=()=>{
       if(gen!==baseGen)return;
-      initGL(gen);
+      baseFallback=true;initGL(gen);
       // TomTom später nochmal versuchen (z. B. nach Funkloch)
-      clearTimeout(ttRetry);ttRetry=setTimeout(()=>{if(gen===baseGen&&TT_KEY)initBase()},90000);
+      clearTimeout(ttRetry);ttRetry=setTimeout(()=>ttProbe(gen),ttWait);
     };
     useTiles(0);
     return;
@@ -1037,7 +1059,7 @@ const carIcon=()=>L.divIcon({className:'',html:'<div class="car">'+CAR_SVG+'</di
 const meIcon=carIcon();
 const pickIcon=L.divIcon({className:'',html:'<div class="pick"></div>',iconSize:[18,18],iconAnchor:[9,9]});
 let carHeading=0;
-let idleWatch=null,lastRouteFrom=null,lastRouteAt=0,lastRevAt=0;
+let idleWatch=null,lastRouteFrom=null,lastRouteAt=0,lastRevAt=0,lastRevPos=null;
 // Drehen auf dem kürzesten Weg (kein Herumwirbeln bei 359° → 1°)
 function setRot(el,deg){const prev=+el.dataset.r||0,d=((deg-prev)%360+540)%360-180,r=prev+d;el.dataset.r=r;el.style.transform='rotate('+r+'deg)'}
 // Auto gleitet zwischen den GPS-Punkten statt zu springen
@@ -1111,23 +1133,26 @@ function locate(force){
   navigator.geolocation.getCurrentPosition(async p=>{
     const lat=p.coords.latitude,lon=p.coords.longitude;
     const hd=p.coords.heading;if(typeof hd==='number'&&isFinite(hd))carHeading=hd;
-    if(fromManual)return;
-    state.from={lat,lon,label:'Mein Standort',gps:true};
-    $('from').value='Mein Standort';
+    lastGps={lat,lon};
+    if(fromManual||NAV.on||M)return;     // inzwischen getippt oder Fahrt gestartet
+    const old=!force&&state.from&&state.from.gps?state.from.label:'Mein Standort';
+    state.from={lat,lon,label:old,gps:true};
+    $('from').value=old;
     placeMarkers();
     setMsg('');if(!state.to||force){centerVisible(lat,lon,16);if(state.to)skipFit=true}
-    route();
-    try{const r=await reverse(lat,lon);if(r&&state.from&&state.from.gps){state.from.label=r.title;$('from').value=r.title}}catch(e){}
+    route(!force&&!!lastRoute);
+    try{const r=await reverse(lat,lon);if(r&&state.from&&state.from.gps){state.from.label=r.title;lastRevAt=Date.now();lastRevPos={lat,lon};$('from').value=r.title}}catch(e){}
   },err=>{
+    if(state.from||NAV.on||M)return;
     setMsg(err.code===1?'Standortzugriff verweigert – bitte erlauben oder Abholort eintippen.':'Standort nicht gefunden – bitte Abholort eintippen.',true);
   },{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
 }
 
 /* ---------- Adresssuche: Photon (Vorschläge ab den ersten Buchstaben), Ersatz Nominatim ---------- */
 async function searchNominatim(q){
-  const c=state.from||{lat:VIENNA[0],lon:VIENNA[1]};
+  const c=refPos()||{lat:VIENNA[0],lon:VIENNA[1]};
   const vb=[c.lon-0.35,c.lat+0.25,c.lon+0.35,c.lat-0.25].join(',');
-  const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&countrycodes=at&accept-language=de&viewbox=${vb}&q=${encodeURIComponent(q)}`);
+  const r=await net(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&countrycodes=at&accept-language=de&viewbox=${vb}&q=${encodeURIComponent(q)}`);
   if(!r.ok)throw new Error('search');
   return (await r.json()).map(x=>({lat:+x.lat,lon:+x.lon,street:false,...shortName(x)}));
 }
@@ -1168,7 +1193,7 @@ function matchScore(q,r){
 }
 const matches=(q,r)=>matchScore(q,r)>=0;
 async function photon(q,c){
-  const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${c.lat.toFixed(4)}&lon=${c.lon.toFixed(4)}&limit=25&lang=de&bbox=9.4,46.3,17.2,49.1&location_bias_scale=0.3`);
+  const r=await net(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${c.lat.toFixed(4)}&lon=${c.lon.toFixed(4)}&limit=25&lang=de&bbox=9.4,46.3,17.2,49.1&location_bias_scale=0.3`);
   if(!r.ok)throw new Error('photon');
   const j=await r.json();
   const out=[];
@@ -1197,14 +1222,14 @@ function isAirportQuery(q){
 }
 function withAirport(q,res){
   if(!isAirportQuery(q))return res;
-  const ref=state.from||null;
+  const ref=refPos()||null;
   let sub=AIRPORT.sub;
   if(ref){const km=distM(ref,AIRPORT)/1000;sub=km.toFixed(1).replace('.',',')+' km · '+sub}
   return [{lat:AIRPORT.lat,lon:AIRPORT.lon,title:AIRPORT.title,sub,street:false,airport:true}].concat(res).slice(0,8);
 }
 // Passende Treffer, die nächsten zuerst (genaue Treffer vor Tippfehler-Treffern)
 function pick(q,list){
-  const ref=state.from||null;
+  const ref=refPos()||null;
   const seen=new Set(),res=[];
   list.forEach((it,i)=>{
     const key=(it.title+'|'+it.pc).toLowerCase();
@@ -1223,7 +1248,7 @@ function pick(q,list){
   });
 }
 async function search(q){
-  const c=state.from||{lat:VIENNA[0],lon:VIENNA[1]};
+  const c=refPos()||{lat:VIENNA[0],lon:VIENNA[1]};
   try{
     let list=await photon(q,c);
     let res=pick(q,list);
@@ -1244,7 +1269,7 @@ async function search(q){
 }
 
 async function reverse(lat,lon){
-  const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=de&lat=${lat}&lon=${lon}`);
+  const r=await net(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=de&lat=${lat}&lon=${lon}`);
   if(!r.ok)return null;
   const j=await r.json();if(!j||j.error)return null;
   return shortName(j);
@@ -1254,8 +1279,10 @@ let timer=null,seq=0,results=[];
 function onType(e){
   const field=e.target.id;state.active=field;
   const q=e.target.value.trim();
-  clearTimeout(timer);
-  if(q===''){state[field]=null;placeMarkers();clearRoute()}
+  clearTimeout(timer);seq++;
+  if(field==='from')fromManual=true;   // wer tippt, will nicht den Standort zurückbekommen
+  // Text geändert → alte Adresse und alter Preis gelten nicht mehr
+  if(state[field]&&q!==state[field].label){state[field]=null;routeSeq++;placeMarkers();clearRoute();setMsg('')}
   if(q.length<2){$('sugg').innerHTML='';return}
   timer=setTimeout(async()=>{
     const my=++seq;
@@ -1289,6 +1316,7 @@ $('sugg').addEventListener('click',e=>{
   setPlace(field,{lat:r.lat,lon:r.lon,label:r.title,sub:r.sub});
 });
 function setPlace(field,p){
+  clearTimeout(timer);seq++;results=[];
   state[field]=p;
   $(field).value=p.label;
   $('sugg').innerHTML='';
@@ -1331,8 +1359,8 @@ async function ttFetch(a,b,type,alts){
   const c=v=>(+v).toFixed(6);
   const u=TT_PROXY
     ?`${TT_PROXY}/route/${c(a.lat)},${c(a.lon)}:${c(b.lat)},${c(b.lon)}`
-    :`https://api.tomtom.com/routing/1/calculateRoute/${a.lat},${a.lon}:${b.lat},${b.lon}/json?key=${encodeURIComponent(TT_KEY)}&traffic=true&travelMode=car&routeType=${type}&instructionsType=coded&language=de-DE&routeRepresentation=polyline&computeTravelTimeFor=all&sectionType=traffic${alts?'&maxAlternatives='+alts:''}`;
-  const r=await fetch(u);
+    :`https://api.tomtom.com/routing/1/calculateRoute/${a.lat},${a.lon}:${b.lat},${b.lon}/json?key=${encodeURIComponent(TT_KEY)}&traffic=true&travelMode=car&routeType=${type}&instructionsType=coded&language=de-DE&routeRepresentation=polyline&computeTravelTimeFor=all&sectionType=traffic${a.h!=null?'&vehicleHeading='+a.h:''}${alts?'&maxAlternatives='+alts:''}`;
+  const r=await net(u);
   if(!r.ok)throw new Error('tomtom '+r.status);
   const j=await r.json();
   if(!j||!j.routes||!j.routes.length)throw new Error('tomtom leer');
@@ -1365,7 +1393,7 @@ function ttParse(rt){
   return {distance:sm.lengthInMeters,duration:sm.travelTimeInSeconds,delay:sm.trafficDelayInSeconds||0,traffic:true,jams,geometry:{coordinates:coords},legs:[{steps}]};
 }
 async function osrmRoute(a,b,withSteps){
-  const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson&alternatives=3${withSteps?'&steps=true':''}`);
+  const r=await net(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson&alternatives=3${withSteps?'&steps=true':''}`);
   const j=await r.json();
   if(j.code!=='Ok'||!j.routes||!j.routes.length)throw new Error('osrm');
   // OSRM kennt keinen Verkehr: Stadtverkehr pauschal +35 %
@@ -1403,10 +1431,13 @@ function drawRoute(ll,jams,w){
 }
 
 let routeSeq=0;
-async function route(){
-  if(!state.from||!state.to){clearRoute();return}
+// quiet = Auto hat sich bewegt: im Hintergrund neu rechnen, Preis und Pauschalpreis stehen lassen
+async function route(quiet){
+  quiet=quiet===true&&!!lastRoute;
   const my=++routeSeq;
-  setMsg('Route wird berechnet…',false,true);
+  if(!state.from||!state.to){clearRoute();return}
+  lastRouteAt=Date.now();lastRouteFrom={lat:state.from.lat,lon:state.from.lon};
+  if(!quiet)setMsg('Route wird berechnet…',false,true);
   try{
     const rt=await getRoute(state.from,state.to,false);
     if(my!==routeSeq)return;
@@ -1414,14 +1445,16 @@ async function route(){
     if(routeLine){map.removeLayer(routeLine);map.removeLayer(routeCasing)}
     routeLine=routeCasing=drawRoute(coords,rt.jams,6);
     const gc=rt.geometry.coordinates;
-    lastRoute={km:rt.distance/1000,min:rt.duration/60,traffic:rt.traffic,delay:rt.delay,coords:gc,
+    const pausch=quiet&&lastRoute?lastRoute.pauschal:null;
+    lastRoute={pauschal:pausch||null,km:rt.distance/1000,min:rt.duration/60,traffic:rt.traffic,delay:rt.delay,coords:gc,
       toAirport:distM(state.to,AIRPORT)<2500||distM(state.to,{lat:48.1103,lon:16.5697})<2500,...splitKm(gc)};
-    showPrice();setMsg('');
+    showPrice();if(!quiet)setMsg('');
     const wide=innerWidth>=600;
     if(skipFit){skipFit=false}else map.fitBounds(routeLine.getBounds(),wide?{paddingTopLeft:[460,90],paddingBottomRight:[40,40]}:{paddingTopLeft:[40,90],paddingBottomRight:[40,$('sheet').offsetHeight+30]});
     addHistory();
   }catch(e){
     if(my!==routeSeq)return;
+    if(quiet){skipFit=false;return}     // kurzes Funkloch: alten Preis stehen lassen
     setMsg('Route konnte nicht berechnet werden.',true);clearRoute();
   }
 }
@@ -1436,6 +1469,7 @@ function showPrice(){
     :p.outside
       ?'In Wien gilt der Wiener Taxitarif. Ab der Stadtgrenze wird der Taxameter-Betrag doppelt gerechnet. Außerhalb Wiens ist der Preis frei vereinbar – vor der Fahrt mit dem Fahrgast ausmachen.'
       :NOTE_WIEN;
+  if(p.ff!==1)$('note').textContent='Premium: Taxitarif plus '+Math.round((p.ff-1)*100)+' % Aufschlag – das liegt über dem Wiener Taxitarif.';
   $('pbig').textContent=fmt(lastRoute.price);fitText($('pbig'));requestAnimationFrame(()=>fitText($('pbig')));
   $('result').classList.toggle('pausch',!!lastRoute.pauschal);
   $('pkm').textContent=kmTxt(km);
@@ -1536,7 +1570,7 @@ $('dlgOk').addEventListener('click',()=>{
 });
 $('dlgName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('dlgOk').click()}});
 $('saveBtn').addEventListener('click',openDlg);
-$('newBtn').addEventListener('click',()=>{state.to=null;$('to').value='';placeMarkers();clearRoute();if(state.from)centerVisible(state.from.lat,state.from.lon,15);$('to').focus()});
+$('newBtn').addEventListener('click',()=>{clearTimeout(timer);seq++;routeSeq++;$('sugg').innerHTML='';setMsg('');state.to=null;$('to').value='';placeMarkers();clearRoute();if(state.from)centerVisible(state.from.lat,state.from.lon,15);$('to').focus()});
 
 function updateLists(){
   const has=$('result').classList.contains('show');
@@ -1704,8 +1738,8 @@ function instr(st){
   }
 }
 const lc=t=>t.charAt(0).toLowerCase()+t.slice(1);
-function fmtDist(d){if(d<1000)return (d<100?Math.round(d/5)*5:Math.round(d/10)*10)+' m';return (d/1000).toFixed(1).replace('.',',')+' km'}
-function distWords(d){if(d<1000)return (Math.max(50,Math.round(d/50)*50))+' Metern';return (d/1000).toFixed(1).replace('.0','').replace('.',',')+' Kilometern'}
+function fmtDist(d){if(d<995)return (d<100?Math.round(d/5)*5:Math.round(d/10)*10)+' m';return (d/1000).toFixed(1).replace('.',',')+' km'}
+function distWords(d){if(d>=975&&d<1050)return 'einem Kilometer';if(d<975)return (Math.max(50,Math.round(d/50)*50))+' Metern';return (d/1000).toFixed(1).replace('.0','').replace('.',',')+' Kilometern'}
 function say(t){
   if(!NAV.voice||!t)return;
   try{if(APP&&APP.speak&&APP.speak(t))return}catch(e){}
@@ -1719,7 +1753,7 @@ function keepAwake(on){
     if(!on&&NAV.wake){NAV.wake.release();NAV.wake=null}
   }catch(e){}
 }
-document.addEventListener('visibilitychange',()=>{if(NAV.on&&!NAV.arrived&&document.visibilityState==='visible')keepAwake(true)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&((M&&!M.done)||(NAV.on&&(NAV.pickup||!NAV.arrived))))keepAwake(true)});
 function muteIcon(){
   $('navMute').classList.toggle('off',!NAV.voice);
   $('navMute').innerHTML=NAV.voice
@@ -1758,9 +1792,11 @@ function buildRoute(rt){
 }
 async function fetchNavRoute(lat,lon){
   NAV.busy=true;
+  const sess=NAV.sess;   // gehört die Antwort noch zu dieser Fahrt?
   try{
-    const rt=await getRoute({lat,lon},NAV.dest,true);
-    if(!NAV.on)return;
+    const mv=NAV.last&&NAV.last.speed>2;
+    const rt=await getRoute({lat,lon,h:mv?Math.round(NAV.heading)%360:null},NAV.dest,true);
+    if(!NAV.on||sess!==NAV.sess)return;
     buildRoute(rt);
     NAV.lastReroute=Date.now();
     if(NAV.firstDone){say('Neue Route berechnet')}
@@ -1772,8 +1808,9 @@ async function fetchNavRoute(lat,lon){
     }
     onPos(null);
   }catch(e){
-    if(NAV.on){$('navDist').textContent='';$('navIns').textContent='Route nicht verfügbar – neuer Versuch…';NAV.retryAt=Date.now()+5000}
-  }finally{NAV.busy=false}
+    // Gibt es schon eine Route, bleibt sie stehen – nur beim ersten Mal melden
+    if(NAV.on&&sess===NAV.sess){NAV.lastReroute=Date.now();if(!NAV.pts.length){$('navDist').textContent='';$('navIns').textContent='Route nicht verfügbar – neuer Versuch…';NAV.retryAt=Date.now()+5000}}
+  }finally{if(sess===NAV.sess)NAV.busy=false}
 }
 function speakFor(i,st,dist,speed){
   const near=Math.max(150,speed*12),far=Math.max(600,speed*35),txt=instr(st);
@@ -1786,12 +1823,16 @@ function speakFor(i,st,dist,speed){
   else if(dist<=far&&dist>near+150){if(!NAV.said[i+'f']){NAV.said[i+'f']=1;say('In '+distWords(dist)+' '+lc(txt))}}
 }
 function onPos(pos){
-  if(!NAV.on||NAV.arrived)return;
+  if(!NAV.on)return;
   let lat,lon,acc=30,speed=0;
   if(pos){
     const c=pos.coords;lat=c.latitude;lon=c.longitude;acc=c.accuracy||30;speed=c.speed||0;
     let hd=(typeof c.heading==='number'&&!isNaN(c.heading)&&speed>1)?c.heading:null;
-    if(hd===null&&NAV.last){const dx=(lon-NAV.last.lon)*NAV.kx,dy=(lat-NAV.last.lat)*110540;if(Math.hypot(dx,dy)>4)hd=(Math.atan2(dx,dy)*180/Math.PI+360)%360}
+    // Ohne Kompasswert: Richtung erst nach echter Strecke ändern – im Stand darf GPS-Zittern die Karte nicht drehen
+    const here={lat,lon},stand=typeof c.speed==='number'&&c.speed>=0&&c.speed<1;
+    if(!NAV.hdAt)NAV.hdAt=here;
+    if(hd!==null)NAV.hdAt=here;
+    else if(!stand&&distM(NAV.hdAt,here)>Math.max(8,acc*0.6)){hd=bearing(NAV.hdAt,here);NAV.hdAt=here}
     if(hd!==null)NAV.heading=hd;
     NAV.last={lat,lon,acc,speed};
     state.from={lat,lon,label:'Mein Standort',gps:true};
@@ -1801,6 +1842,7 @@ function onPos(pos){
     if(!NAV.last)return;
     ({lat,lon,acc,speed}=NAV.last);
   }
+  if(NAV.arrived)return;               // Auto bewegt sich weiter mit, Ansagen sind fertig
   if(!NAV.pts.length){if(!NAV.busy&&Date.now()>NAV.retryAt)fetchNavRoute(lat,lon);return}
   const p=toXY(lat,lon),tol=Math.max(45,Math.min(acc,80));
   let pr=project(p,Math.max(0,NAV.pi-3),NAV.pi+300);
@@ -1841,7 +1883,7 @@ function camTarget(lat,lon,h){
   // Richtung auf dem kürzesten Weg (359° → 1° dreht 2°, nicht 358°)
   const dh=((h-CAM.from.h)%360+540)%360-180;
   CAM.to={lat,lon,h:CAM.from.h+dh};
-  CAM.dur=CAM.lastFix?Math.min(1600,Math.max(400,now-CAM.lastFix)):600;
+  CAM.dur=CAM.lastFix?Math.min(1800,Math.max(400,(now-CAM.lastFix)*1.1)):600;
   CAM.lastFix=now;CAM.t0=now;
   if(!CAM.raf)CAM.raf=requestAnimationFrame(camFrame);
 }
@@ -1860,12 +1902,15 @@ function camFrame(now){
     }
     if(NAV.follow)camFollow(d);
   }catch(e){}
-  CAM.raf=requestAnimationFrame(camFrame);
+  // Steht das Auto, ruht auch die Kamera (spart Akku und Hitze) – der nächste GPS-Punkt startet sie wieder
+  if(k<1){CAM.raf=requestAnimationFrame(camFrame);return}
+  if(CAM.dirty){CAM.dirty=false;try{map.fire('moveend')}catch(e){}}
 }
 function camFollow(d){
   const head=navView()==='head';
   setHeadup(head);
-  if(map.getZoom()<16){map.setView([d.lat,d.lon],16,{animate:false});return}
+  if(document.body.classList.contains('zooming'))return;   // nicht gegen die zoomenden Finger arbeiten
+  if(!NAV.zoomed){NAV.zoomed=true;if(map.getZoom()<16)map.setView([d.lat,d.lon],16,{animate:false})}
   let p=map.latLngToContainerPoint([d.lat,d.lon]);
   if(head){
     // Karte dreht sich mit, Auto im unteren Drittel
@@ -1879,7 +1924,7 @@ function camFollow(d){
   // Kacheln laden während der Bewegung, die Routenlinie wird 2–3× pro Sekunde nachgezogen
   if(map._rawPanBy&&Math.abs(dx)<300&&Math.abs(dy)<300){
     map._rawPanBy(L.point(dx,dy));map.fire('move');
-    const t=performance.now();if(t-(CAM.lastEnd||0)>400){CAM.lastEnd=t;map.fire('moveend')}
+    const t=performance.now();if(t-(CAM.lastEnd||0)>400){CAM.lastEnd=t;CAM.dirty=false;map.fire('moveend')}else CAM.dirty=true
   }else map.panBy([dx,dy],{animate:false});
 }
 let rotNow=0;
@@ -1928,7 +1973,7 @@ $('navView').addEventListener('click',()=>{
   NAV.follow=true;document.body.classList.remove('free');
   if(navView()==='north')setHeadup(false);
   if(NAV.last)navFollow(NAV.last.lat,NAV.last.lon);
-  setMsg(navView()==='head'?'Fahrtrichtung oben':'Norden oben');setTimeout(()=>{if(/oben$/.test($('msg').textContent))setMsg('')},1500);
+  flash(navView()==='head'?'Fahrtrichtung oben':'Norden oben');
 });
 // Karte berühren in der gedrehten Ansicht → frei verschieben (Norden oben), Zentrieren-Knopf holt zurück
 $('map').addEventListener('pointerdown',()=>{
@@ -1947,15 +1992,15 @@ function arrive(){
   if(NAV.pickup){$('navDist').textContent='Am Abholort';$('navRest').textContent='Fahrgast abholen';say('Sie sind am Abholort');keepAwake(true);return}
   if(!M){$('navEnd').textContent='Fertig';$('navEnd').classList.remove('pay')}
   say('Sie haben Ihr Ziel erreicht');
-  keepAwake(false);
+  keepAwake(!!M);                      // Taxameter läuft noch → Bildschirm anlassen
 }
 function startNav(opt){
-  if(!state.to)return;
+  if(!state.to||NAV.on)return;
   const pickup=!!(opt&&opt.pickup);
   if(!navigator.geolocation){setMsg('Standort wird nicht unterstützt.',true);return}
   // iPhone: Sprachausgabe mit dem Tippen freischalten
   try{if(NAV.voice&&!(APP&&APP.speak)&&'speechSynthesis' in window){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}
-  Object.assign(NAV,{on:true,pickup,arrived:false,firstDone:false,follow:true,pts:[],steps:[],stepAt:[],said:{},off:0,retryAt:0,busy:false,last:null,lastIco:'',dest:{...state.to}});
+  Object.assign(NAV,{on:true,pickup,arrived:false,firstDone:false,follow:true,pts:[],steps:[],stepAt:[],said:{},off:0,retryAt:0,busy:false,lastReroute:0,zoomed:false,hdAt:null,sess:(NAV.sess||0)+1,last:null,lastIco:'',dest:{...state.to}});
   if(routeLine){map.removeLayer(routeLine);map.removeLayer(routeCasing);routeLine=routeCasing=null}
   if(fromMarker){map.removeLayer(fromMarker);fromMarker=null}
   document.body.classList.add('nav');document.body.classList.remove('free');
@@ -1968,9 +2013,9 @@ function startNav(opt){
   muteIcon();keepAwake(true);
   $('navPrice').textContent='';
   // Taxameter läuft bei der Fahrt mit – nicht bei der Anfahrt zum Abholort
-  if(!pickup)meterStart({agreed:lastRoute&&lastRoute.price,pauschal:!!(lastRoute&&lastRoute.pauschal),nav:true});
+  if(!pickup&&!(opt&&opt.resume))meterStart({agreed:lastRoute&&lastRoute.price,pauschal:!!(lastRoute&&lastRoute.pauschal),nav:true});
   if(state.from&&state.from.gps){
-    map.setView([state.from.lat,state.from.lon],17);
+    map.setView([state.from.lat,state.from.lon],17,{animate:false});
     // sofort mit dem letzten bekannten Standort loslegen, nicht erst auf das nächste GPS-Signal warten
     const f=state.from;setTimeout(()=>{if(NAV.on&&!NAV.last)onPos({coords:{latitude:f.lat,longitude:f.lon,accuracy:25,speed:0,heading:null}})},60);
   }
@@ -1981,7 +2026,7 @@ function stopNav(skipRoute){
   NAV.on=false;NAV.arrived=false;hush();keepAwake(false);camStop();setHeadup(false);
   if(NAV.line){map.removeLayer(NAV.line);map.removeLayer(NAV.casing);NAV.line=NAV.casing=null}
   if(NAV.marker){map.removeLayer(NAV.marker);NAV.marker=null}
-  NAV.pts=[];
+  NAV.pts=[];NAV.sess=(NAV.sess||0)+1;NAV.busy=false;
   document.body.classList.remove('nav','free');
   if(skipRoute)return;
   placeMarkers();route();
@@ -2024,6 +2069,7 @@ function mSave(force){
   const n=Date.now();if(!force&&n-mSaveAt<4000)return;mSaveAt=n;
   try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}
 }
+function mKeepBill(){try{if(M)localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}}
 function mClear(){try{localStorage.removeItem(MKEY)}catch(e){}}
 function mRates(){return T[isNight(new Date())?'nacht':'tag']}
 function mTickTime(){
@@ -2052,14 +2098,14 @@ function mFun(){if(!M)return 1;if(M.pm==='freunde')return (M.out||M.outKm>0||M.d
 function mRender(){
   if(!M)return;
   const ff=mFun(),live=f20(mLive()*ff),txt=fmt(live);
-  const air=M.destAirport,add=f20((T.flughafenRueckfahrt+T.flughafenTicket)*ff);
+  const air=M.destAirport,add=f20((mLive()+T.flughafenRueckfahrt+T.flughafenTicket)*ff)-live;
   document.body.classList.toggle('air',air);
   if($('mtrPrice').textContent!==txt){$('mtrPrice').textContent=txt;fitText($('mtrPrice'),$('mtrPrice').parentElement)}
   $('mtrAdd').textContent=air?'+ '+add.toFixed(2).replace('.',','):'';
   $('mtrTot').classList.toggle('show',air);
   $('mtrTotV').textContent=air?fmt(live+add):'';
   if(document.body.classList.contains('nav'))$('navPrice').innerHTML=esc(txt)+(air?`<small>+${esc(add.toFixed(2).replace('.',','))} = ${esc(fmt(live+add))}</small>`:'');
-  $('mtrTarif').textContent=(isNight(new Date())?'Nachttarif':'Tagtarif')+(M.out?' · ×2':'')+(M.agreed?(M.pauschal?' · Pauschal ':' · Fix ')+fmt(M.agreed):'');
+  $('mtrTarif').textContent=(isNight(new Date())?'Nachttarif':'Tagtarif')+(M.out?' · ×2':'')+(M.agreed?(M.pauschal?' · Pauschal ':' · Fix ')+fmt(M.agreed):'')+(Date.now()-Math.max(lastTickAt,M.start)>15000?' · kein GPS':'');
   const pay=true;
   ['mtrEnd','navEnd'].forEach(id=>{$(id).textContent=pay?'Bezahlen':'Beenden';$(id).classList.toggle('pay',pay)});
 }
@@ -2080,7 +2126,8 @@ function mOnPos(pos){
   const d=distM(M.last,here),dt=Math.max(0.5,(now-M.last.t)/1000);
   const sp=typeof c.speed==='number'&&c.speed>=0?c.speed:d/dt;
   // Stillstand / GPS-Zittern nicht als Strecke zählen
-  if(d<Math.max(5,acc*0.6)&&sp<1.2){M.last.t=now;mRender();return}
+  const known=typeof c.speed==='number'&&c.speed>=0;
+  if(d<Math.max(5,acc*0.6)&&(!known||sp<1.2)){M.last.t=now;mRender();return}
   // Unmögliche Sprünge verwerfen (über 200 km/h)
   if(d/dt>55){M.last={...here,t:now};mRender();return}
   const mid={lat:(M.last.lat+here.lat)/2,lon:(M.last.lon+here.lon)/2};
@@ -2090,13 +2137,20 @@ function mOnPos(pos){
   M.last={...here,t:now};
   mSave();mRender();
 }
+// Kommt länger kein GPS-Punkt, sieht man das – und der Empfänger wird neu gestartet
+let wdAt=0;
+function gpsWatchdog(){
+  if(document.visibilityState!=='visible')return;
+  const n=Date.now();
+  if(n-lastTickAt>30000&&n-wdAt>30000){wdAt=n;startIdleWatch()}
+}
 function meterUI(on){
   document.body.classList.toggle('meter',on);
   keepAwake(on||NAV.on);
   if(on){
     mFollow=true;
     if(idleWatch===null)startIdleWatch();
-    if(!mTimer)mTimer=setInterval(()=>{mTickTime();mRender();mSave()},1000);
+    if(!mTimer)mTimer=setInterval(()=>{mTickTime();mRender();mSave();gpsWatchdog()},1000);
   }else{
     if(mWatch!==null){navigator.geolocation.clearWatch(mWatch);mWatch=null}
     if(mTimer){clearInterval(mTimer);mTimer=null}
@@ -2106,6 +2160,7 @@ function meterUI(on){
 function meterStart(o){
   if(!navigator.geolocation){setMsg('Standort wird nicht unterstützt.',true);return}
   M=mNew(o||{});
+  if(o&&o.nav&&state.to)M.dest=slim(state.to);
   if(state.from&&state.from.gps){M.from={lat:state.from.lat,lon:state.from.lon};M.fromLabel=state.from.label}
   mSave(true);meterUI(true);mRender();
 }
@@ -2124,7 +2179,7 @@ function meterBill(){
   if(M.ordered)rows.push(['Bestellzuschlag (App/Funk)',T.zuschlagBestellung,0]);
   if(M.pax)rows.push(['Mehr als 4 Fahrgäste',T.zuschlagPax,0]);
   if(atAirport){rows.push(['Flughafen: Rückfahrt',T.flughafenRueckfahrt,0]);rows.push(['Flughafen: Ticket',T.flughafenTicket,0])}
-  {const ff=mFun();if(ff!==1)scaleRows(rows,ff)}
+  {const ff=mFun();if(ff!==1)addPremium(rows,ff)}
   let total=Math.round(rows.filter(r=>!r[2]).reduce((a,r)=>a+r[1],0)*100)/100;
   // Vereinbarter Fixpreis gilt – außer der Taxameter ist am Ende höher
   if(M.pauschal&&M.agreed){
@@ -2163,6 +2218,7 @@ function saveTrip(f,b,price,method){
     from:f.fromLabel||'Start',to:b.atAirport?AIRPORT.title:'Fahrtende',rows:b.rows.map(r=>[r[0],Math.round(r[1]*100)/100,r[2]||0])};
   store.data.trips.unshift(trip);
   store.data.trips=store.data.trips.slice(0,3000);
+  store.data.trips.slice(500).forEach(t=>{delete t.rows});   // alte Fahrten ohne Detailzeilen, damit der Speicher reicht
   if(p1&&p2){
     const h={meter:true,tripId:trip.id,from:{lat:p1.lat,lon:p1.lon,label:trip.from,sub:'',gps:false},to:{lat:p2.lat,lon:p2.lon,label:trip.to,sub:'',gps:false},km:trip.km,price,t:Date.now()};
     store.data.history.unshift(h);store.data.history=store.data.history.slice(0,10);
@@ -2171,6 +2227,9 @@ function saveTrip(f,b,price,method){
   }else store.save();
 }
 function resetAfterTrip(){
+  mClear();
+  // nächste Fahrt beginnt wieder am eigenen Standort
+  if(lastGps){fromManual=false;state.from={...lastGps,label:'Mein Standort',gps:true};$('from').value='Mein Standort';lastRevAt=0;lastRevPos=null}
   state.to=null;$('to').value='';
   placeMarkers();clearRoute();updateLists();
   if(state.from&&state.from.gps)centerVisible(state.from.lat,state.from.lon,15);
@@ -2182,7 +2241,7 @@ function endTrip(){
   const live=mCompare();
   if(NAV.on)stopNav(true);
   meterUI(false);
-  M.done=true;M.end=Date.now();mClear();
+  M.done=true;M.end=Date.now();mKeepBill();   // Rechnung bleibt erhalten, auch wenn Android die App jetzt schließt
   payMethod=null;markPay();
   fillBill();
   $('bill').classList.add('open');
@@ -2234,7 +2293,7 @@ let rates=null,ratesDate='',ratesLive=false,curIdx=0;
 try{const r=JSON.parse(localStorage.getItem('taxipreis.rates')||'null');if(r&&r.rates){rates=r.rates;ratesDate=r.date;ratesLive=true}}catch(e){}
 async function loadRates(){
   for(const u of ['https://api.frankfurter.app/latest?from=EUR','https://api.frankfurter.dev/v1/latest?base=EUR']){
-    try{const r=await fetch(u);if(!r.ok)continue;const j=await r.json();if(j&&j.rates){rates=j.rates;ratesDate=j.date||'';ratesLive=true;
+    try{const r=await net(u);if(!r.ok)continue;const j=await r.json();if(j&&j.rates){rates=j.rates;ratesDate=j.date||'';ratesLive=true;
       try{localStorage.setItem('taxipreis.rates',JSON.stringify({rates,date:ratesDate}))}catch(e){};return}}catch(e){}
   }
 }
@@ -2301,7 +2360,7 @@ function openPayFx(){
   const d=$('payFx');d.classList.remove('done');d.classList.toggle('card',card);d.classList.toggle('cash',!card);d.classList.add('open');
   if(card)requestAnimationFrame(()=>fitSvgText($('pfScreenAmt'),92,19));
   requestAnimationFrame(()=>{fitText($('pfAmt2'));});
-  if(!card){showCur(0,false);loadRates().then(()=>{if(d.classList.contains('cash'))showCur(curIdx,true)})}
+  if(!card){showCur(0,false);loadRates().then(()=>{if(d.classList.contains('cash'))curText(curIdx)})}
 }
 function closePayFx(){$('payFx').classList.remove('open','card','cash','done')}
 let payCur=null;
@@ -2318,8 +2377,8 @@ $('pfOk').addEventListener('click',e=>{
 $('payFx').addEventListener('click',e=>{if($('payFx').classList.contains('done')&&Date.now()-doneAt>400){closePayFx();finishBill()}});
 $('pfBack').addEventListener('click',()=>{closePayFx();payMethod=null;markPay()});
 $('mtrEnd').addEventListener('click',endTrip);
-$('billOrdered').addEventListener('click',()=>{if(!M)return;M.ordered=!M.ordered;fillBill()});
-$('billPax').addEventListener('click',()=>{if(!M)return;M.pax=!M.pax;fillBill()});
+$('billOrdered').addEventListener('click',()=>{if(!M||$('billOrdered').classList.contains('dim'))return;M.ordered=!M.ordered;mKeepBill();fillBill()});
+$('billPax').addEventListener('click',()=>{if(!M||$('billPax').classList.contains('dim'))return;M.pax=!M.pax;mKeepBill();fillBill()});
 function finishBill(){
   if(!payMethod||!$('bill').classList.contains('open'))return;
   $('bill').classList.remove('open');
@@ -2357,7 +2416,7 @@ function renderProf(){
     if(dl!==day){
       day=dl;
       const dayStart=new Date(t.end);dayStart.setHours(0,0,0,0);
-      const dsum=list.filter(x=>{const d=new Date(x.end);d.setHours(0,0,0,0);return d.getTime()===dayStart.getTime()}).reduce((a,x)=>a+(+x.price||0),0);
+      const dsum=list.filter(x=>{const d=new Date(x.end);d.setHours(0,0,0,0);return x.method!=='offen'&&d.getTime()===dayStart.getTime()}).reduce((a,x)=>a+(+x.price||0),0);
       html+=`<li class="day"><span>${esc(dl)}</span><span>${fmt(dsum)}</span></li>`;
     }
     const det=(t.rows||[]).map(r=>`<div style="${r[2]?'padding-left:10px':''}"><span>${esc(r[0])}</span><span>${fmt(r[1])}</span></div>`).join('');
@@ -2437,9 +2496,6 @@ $('priceBtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.
 $('meterFree').addEventListener('click',()=>meterStart({}));
 map.on('dragstart',()=>{if(document.body.classList.contains('meter'))mFollow=false});
 map.on('click',()=>{if(document.body.classList.contains('meter')&&!document.body.classList.contains('nav')&&mMarker){mFollow=true;const p=mMarker.getLatLng();centerVisible(p.lat,p.lng,16)}});
-// Laufende Fahrt nach Neustart der App fortsetzen (ohne Navigation)
-try{const sv=JSON.parse(localStorage.getItem(MKEY)||'null');if(sv&&sv.on&&!sv.done&&Date.now()-sv.start<12*3600e3){M=sv;M.nav=false;M.tTick=Math.min(Date.now(),M.tTick||Date.now());meterUI(true);mRender()}}catch(e){}
-
 /* Stornieren: Fahrt verwerfen, nichts wird gespeichert */
 function armBtn(b,txt,orig,fn){
   if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent=txt;setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent=orig}},3000);return}
@@ -2464,7 +2520,7 @@ window.__back=function(){
   for(const id of closable){if($(id).classList.contains('open')){if(id==='prof')closeMenu();else $(id).classList.remove('open');return true}}
   if($('bill').classList.contains('open')||$('endDlg').classList.contains('open'))return true;
   if($('sugg').children.length){$('sugg').innerHTML='';if(document.activeElement)document.activeElement.blur();return true}
-  if(document.body.classList.contains('nav')||document.body.classList.contains('meter')){setMsg('Fahrt läuft – zum Beenden „Beenden“ oder × tippen.');return true}
+  if(document.body.classList.contains('nav')||document.body.classList.contains('meter')){flash(NAV.pickup?'Anfahrt läuft – stornieren über das Fragezeichen':'Fahrt läuft – zum Beenden „Bezahlen“ tippen');return true}
   if(state.to){$('newBtn').click();if(document.activeElement)document.activeElement.blur();return true}
   return false;
 };
@@ -2501,14 +2557,17 @@ function onIdlePos(p){
   if(fromMarker){fromMarker.setLatLng([here.lat,here.lon]);turnCar(fromMarker)}else placeMarkers();
   if(first){if(!state.to)centerVisible(here.lat,here.lon,16);setMsg('')}
   const now=Date.now();
-  if((first||moved>60)&&now-lastRevAt>15000){
-    lastRevAt=now;
+  // seit der letzten Adress-Abfrage mehr als 60 m gefahren → Adresse aktualisieren
+  if((!lastRevPos||distM(lastRevPos,here)>60)&&now-lastRevAt>15000){
+    lastRevAt=now;lastRevPos=here;
     reverse(here.lat,here.lon).then(r=>{if(r&&state.from&&state.from.gps){state.from.label=r.title;if(document.activeElement!==$('from'))$('from').value=r.title}}).catch(()=>{});
   }
-  if(state.to&&(!lastRouteFrom||distM(lastRouteFrom,here)>200)&&now-lastRouteAt>20000){lastRouteFrom=here;lastRouteAt=now;skipFit=true;route()}
+  if(state.to&&(!lastRouteFrom||distM(lastRouteFrom,here)>200)&&now-lastRouteAt>20000){skipFit=true;route(true)}
 }
 // Jeder GPS-Punkt geht an alle Teile – statt drei GPS-Empfänger gleichzeitig laufen zu lassen
 function gpsTick(p){
+  lastTickAt=Date.now();
+  if((p.coords.accuracy||999)<=150)lastGps={lat:p.coords.latitude,lon:p.coords.longitude};
   try{onIdlePos(p)}catch(e){}
   try{if(NAV.on)onPos(p)}catch(e){}
   try{if(M&&!M.done)mOnPos(p)}catch(e){}
@@ -2558,7 +2617,7 @@ $('hNoPay').addEventListener('click',()=>armHelp('hNoPay',()=>{
 $('hRestart').addEventListener('click',()=>armHelp('hRestart',()=>{
   if(!M||M.done)return;
   const keep={agreed:M.agreed,pauschal:M.pauschal,nav:M.nav,pm:M.pm};const fr=M.from,fl=M.fromLabel;
-  M=mNew(keep);M.from=fr;M.fromLabel=fl;mSave(true);mRender();
+  const ds=M.dest;M=mNew(keep);M.dest=ds;M.from=fr;M.fromLabel=fl;mSave(true);mRender();
 }));
 
 /* ---------- Demo-Auftrag beim Öffnen (wie bei einer Funkzentrale) ---------- */
@@ -2605,7 +2664,7 @@ async function showDemoOrder(){
   const dest=DEMO_DEST[Math.floor(Math.random()*DEMO_DEST.length)];
   let pl='Abholadresse',ps='';
   try{const r=await reverse(pick.lat,pick.lon);if(r){pl=r.title;ps=r.sub||''}}catch(e){}
-  if(M||NAV.on||state.to){queueNextOrder();return}
+  if(M||NAV.on||state.to||store.data.demo===false||$('order').classList.contains('show')||document.querySelector('.dlg.open')){queueNextOrder();return}
   const mins=Math.max(2,Math.round(dk*2.6+1));
   demoOrder={pick:{...pick,label:pl,sub:ps},dest};
   $('orderEta').textContent=mins+' Min. entfernt';
@@ -2652,13 +2711,31 @@ document.querySelectorAll('.clr').forEach(b=>{
   b.addEventListener('click',()=>{
     const f=b.dataset.clr,inp=$(f);
     if(f==='from')fromManual=true;   // nicht wieder mit dem Standort füllen – man will tippen
-    inp.value='';state[f]=null;$('sugg').innerHTML='';
+    clearTimeout(timer);seq++;results=[];routeSeq++;
+    inp.value='';state[f]=null;$('sugg').innerHTML='';setMsg('');
     placeMarkers();clearRoute();
     keepCaret=true;inp.focus();
   });
 });
 
 renderChips();renderRecent();updateLists();
+// Nach Neustart der App weitermachen: offene Rechnung zeigen bzw. laufende Fahrt samt Navigation fortsetzen
+try{
+  const sv=JSON.parse(localStorage.getItem(MKEY)||'null');
+  if(sv&&sv.on&&Date.now()-sv.start<12*3600e3){
+    M=sv;
+    if(M.done){payMethod=null;markPay();fillBill();$('bill').classList.add('open')}
+    else{
+      M.tTick=Math.min(Date.now(),M.tTick||Date.now());meterUI(true);
+      if(M.nav&&M.dest){
+        state.to={...M.dest};$('to').value=M.dest.label||'';
+        if(M.last)state.from={lat:M.last.lat,lon:M.last.lon,label:'Mein Standort',gps:true};
+        startNav({resume:true});
+      }
+      mRender();
+    }
+  }else if(sv)mClear();
+}catch(e){}
 locate();
 startIdleWatch();
 scheduleDemo();
