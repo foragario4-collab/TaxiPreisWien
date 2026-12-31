@@ -458,7 +458,12 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 body.nav .glass,body.meter .glass{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--solid)!important}
 /* Ansicht: Fahrtrichtung oben (Karte dreht sich) */
 .nav-view{position:fixed;z-index:8;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 112px);display:none;font-weight:800;font-size:15px;color:var(--ink)}
-body.nav .nav-view{display:grid}
+body.nav .nav-view,body.meter .nav-view{display:grid}
+body.meter:not(.nav) .nav-view{top:calc(env(safe-area-inset-top) + 12px)!important}
+.nav-view,body.nav .nav-view.glass,body.meter .nav-view.glass{background:#000!important;border:1.5px solid rgba(255,255,255,.28);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.nav-view .cmp{width:44px;height:44px;transition:none;display:block}
+.nav-view .c-n,.nav-view.north .c-h{display:none}
+.nav-view.north .c-n{display:block}
 .nav-view svg{width:22px;height:22px;transition:transform .3s}
 body.headup #map{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%)}
 body.headup.zooming #map{transition:none}
@@ -789,7 +794,7 @@ function recenter(){
   if(NAV.on){
     NAV.follow=true;
     if(NAV.last){map.setView([NAV.last.lat,NAV.last.lon],Math.max(map.getZoom(),16),{animate:false});navFollow(NAV.last.lat,NAV.last.lon)}
-  }else if(M&&!M.done){mFollow=true;const g=lastGps||M.last;if(g)centerVisible(g.lat,g.lon,Math.max(map.getZoom(),16))}
+  }else if(M&&!M.done){mFollow=true;const g=CAM.disp||lastGps||M.last;if(g){map.setView([g.lat,g.lon],Math.max(map.getZoom(),16),{animate:false});navFollow(g.lat,g.lon)}}
   else{idleFollow=true;if(state.from&&state.from.gps)centerVisible(state.from.lat,state.from.lon,Math.max(map.getZoom(),16))}
 }
 function autoRecenter(){
@@ -1845,18 +1850,21 @@ function speakFor(i,st,dist,speed){
   else if(dist<=near){if(!NAV.said[i+'n']){NAV.said[i+'n']=NAV.said[i+'f']=1;say('In '+distWords(dist)+' '+lc(txt))}}
   else if(dist<=far&&dist>near+150){if(!NAV.said[i+'f']){NAV.said[i+'f']=1;say('In '+distWords(dist)+' '+lc(txt))}}
 }
+function updHeading(c){
+    let hd=(typeof c.heading==='number'&&!isNaN(c.heading)&&(c.speed||0)>1)?c.heading:null;
+    // Ohne Kompasswert: Richtung erst nach echter Strecke ändern – im Stand darf GPS-Zittern die Karte nicht drehen
+    const here={lat:c.latitude,lon:c.longitude},stand=typeof c.speed==='number'&&c.speed>=0&&c.speed<1;
+    if(!NAV.hdAt)NAV.hdAt=here;
+    if(hd!==null)NAV.hdAt=here;
+    else if(!stand&&distM(NAV.hdAt,here)>Math.max(8,(c.accuracy||30)*0.6)){hd=bearing(NAV.hdAt,here);NAV.hdAt=here}
+    if(hd!==null)NAV.heading=hd;
+}
 function onPos(pos){
   if(!NAV.on)return;
   let lat,lon,acc=30,speed=0;
   if(pos){
     const c=pos.coords;lat=c.latitude;lon=c.longitude;acc=c.accuracy||30;speed=c.speed||0;
-    let hd=(typeof c.heading==='number'&&!isNaN(c.heading)&&speed>1)?c.heading:null;
-    // Ohne Kompasswert: Richtung erst nach echter Strecke ändern – im Stand darf GPS-Zittern die Karte nicht drehen
-    const here={lat,lon},stand=typeof c.speed==='number'&&c.speed>=0&&c.speed<1;
-    if(!NAV.hdAt)NAV.hdAt=here;
-    if(hd!==null)NAV.hdAt=here;
-    else if(!stand&&distM(NAV.hdAt,here)>Math.max(8,acc*0.6)){hd=bearing(NAV.hdAt,here);NAV.hdAt=here}
-    if(hd!==null)NAV.heading=hd;
+    updHeading(c);
     NAV.last={lat,lon,acc,speed};
     state.from={lat,lon,label:'Mein Standort',gps:true};
     if(!NAV.marker)NAV.marker=L.marker([lat,lon],{icon:carIcon(),zIndexOffset:1000}).addTo(map);
@@ -1913,17 +1921,19 @@ function camTarget(lat,lon,h){
 function camStop(){if(CAM.raf)cancelAnimationFrame(CAM.raf);CAM.raf=0;CAM.from=CAM.to=CAM.disp=null;CAM.lastFix=0;CAM.rot=0;CAM.tf='';MAPEL.style.transform=''}
 function camFrame(now){
   CAM.raf=0;
-  if(!NAV.on||!CAM.to)return;
+  const mOn=!NAV.on&&M&&!M.done;
+  if(!(NAV.on||mOn)||!CAM.to)return;
+  const mk=NAV.on?NAV.marker:mMarker;
   const k=Math.min(1,(now-CAM.t0)/CAM.dur),a=CAM.from,b=CAM.to;
   const d={lat:a.lat+(b.lat-a.lat)*k,lon:a.lon+(b.lon-a.lon)*k,h:a.h+(b.h-a.h)*k};
   CAM.disp=d;
   try{
-    if(NAV.marker){
-      NAV.marker.setLatLng([d.lat,d.lon]);
-      const el=NAV.marker.getElement();
+    if(mk){
+      mk.setLatLng([d.lat,d.lon]);
+      const el=mk.getElement();
       if(el){if(el.classList.contains('glide'))el.classList.remove('glide');const c=el.firstChild;if(c){const t='rotate('+d.h.toFixed(1)+'deg)';if(c.__t!==t){c.__t=t;c.style.transition='none';c.style.transform=t}}}
     }
-    if(NAV.follow)camFollow(d);
+    if(NAV.on?NAV.follow:mFollow)camFollow(d);
   }catch(e){}
   // Steht das Auto, ruht auch die Kamera (spart Akku und Hitze) – der nächste GPS-Punkt startet sie wieder
   if(k<1){CAM.raf=requestAnimationFrame(camFrame);return}
@@ -1941,6 +1951,7 @@ function camFollow(d){
     if(tf!==CAM.tf){CAM.tf=tf;MAPEL.style.transform=tf}
     const off=CAM.vh*0.2,r=d.h*Math.PI/180;p=p.add([Math.sin(r)*off,-Math.cos(r)*off]);
   }else if(CAM.rot){CAM.rot=0;CAM.tf='';MAPEL.style.transform=''}
+  compass();
   const sz=map.getSize(),dx=p.x-sz.x/2,dy=p.y-sz.y/2;
   if(Math.abs(dx)<0.05&&Math.abs(dy)<0.05)return;
   // ohne Runden (keine Ruckel-Pixel) und ohne bei jedem Bild alles neu zu zeichnen:
@@ -1960,7 +1971,7 @@ function setHeadup(on){
     b.classList.add('headup');
     ['dragging','touchZoom','doubleClickZoom','scrollWheelZoom','boxZoom','keyboard'].forEach(h=>map[h]&&map[h].disable());
   }else{
-    b.classList.remove('headup');rotNow=0;CAM.rot=0;CAM.tf='';const m=$('map').style;m.transform=m.width=m.height='';
+    b.classList.remove('headup');rotNow=0;CAM.rot=0;CAM.tf='';compass();const m=$('map').style;m.transform=m.width=m.height='';
     ['dragging','touchZoom','doubleClickZoom','scrollWheelZoom','boxZoom','keyboard'].forEach(h=>map[h]&&map[h].enable());
   }
   try{map.invalidateSize({pan:false})}catch(e){}
@@ -1985,22 +1996,22 @@ function placeViewBtn(){
   if(r.height)$('navView').style.top=Math.round(r.bottom+12)+'px';
 }
 if(window.ResizeObserver)new ResizeObserver(placeViewBtn).observe($('navTop'));
+// Kompass: rote Spitze zeigt immer nach Norden, bei „Fahrtrichtung oben“ dreht sie sich mit
+$('navView').innerHTML='<svg class="cmp" viewBox="0 0 44 44"><g class="c-h" id="cmpN"><path d="M22 7.5a1.4 1.4 0 0 1 1.35 1L27.4 22H16.6L20.65 8.5a1.4 1.4 0 0 1 1.35-1z" fill="#f5261f"/><path d="M22 36.5a1.4 1.4 0 0 0 1.35-1L27.4 22H16.6l4.05 13.5a1.4 1.4 0 0 0 1.35 1z" fill="#dcdcdc"/><circle cx="22" cy="22" r="2.3" fill="#000"/></g><g class="c-n"><path d="M22 8l4.4 9.2h-8.8z" fill="#f5261f" stroke="#f5261f" stroke-width="1" stroke-linejoin="round"/><path d="M17.3 34V21.5l9.4 12.5V21.5" fill="none" stroke="#dcdcdc" stroke-width="3" stroke-linejoin="bevel"/></g></svg>';
+let cmpTf='';
+function compass(){const t='rotate('+CAM.rot.toFixed(1)+' 22 22)';if(t!==cmpTf){cmpTf=t;$('cmpN').setAttribute('transform',t)}}
 function viewIcon(){
-  $('navView').innerHTML=navView()==='head'
-    ?'<svg viewBox="0 0 24 24" fill="#0a84ff"><path d="M12 2 5 21l7-4 7 4z"/></svg>'
-    :'<span>N</span>';
+  compass();$('navView').classList.toggle('north',navView()==='north');
   $('navView').setAttribute('aria-label',navView()==='head'?'Fahrtrichtung oben – tippen für Norden oben':'Norden oben – tippen für Fahrtrichtung oben');
 }
 $('navView').addEventListener('click',()=>{
   store.data.navView=navView()==='head'?'north':'head';store.save();viewIcon();
-  NAV.follow=true;document.body.classList.remove('free');
-  if(navView()==='north')setHeadup(false);
-  if(NAV.last)navFollow(NAV.last.lat,NAV.last.lon);
+  recenter();
   flash(navView()==='head'?'Fahrtrichtung oben':'Norden oben');
 });
 // Karte berühren in der gedrehten Ansicht → frei verschieben (Norden oben), Zentrieren-Knopf holt zurück
 $('map').addEventListener('pointerdown',()=>{
-  if(NAV.on&&document.body.classList.contains('headup')){NAV.follow=false;setHeadup(false);setFree(true)}
+  if(document.body.classList.contains('headup')){if(NAV.on)NAV.follow=false;else mFollow=false;setHeadup(false);setFree(true)}
 },true);
 viewIcon();
 addEventListener('resize',()=>{fitText($('pbig'));fitText($('billPrice'))});
@@ -2142,9 +2153,8 @@ function mOnPos(pos){
   const navOn=document.body.classList.contains('nav');
   if(!navOn)try{
     if(fromMarker&&state.from&&state.from.gps){map.removeLayer(fromMarker);fromMarker=null}   // nur ein Auto auf der Karte
-    if(!mMarker){mMarker=L.marker([here.lat,here.lon],{icon:carIcon(),zIndexOffset:900}).addTo(map);glide(mMarker)}else mMarker.setLatLng([here.lat,here.lon]);
-    if(M.last&&distM(M.last,here)>6)turnCar(mMarker,bearing(M.last,here));else turnCar(mMarker);
-    if(mFollow&&!document.body.classList.contains('zooming'))centerVisible(here.lat,here.lon,map.getZoom(),true);
+    if(!mMarker)mMarker=L.marker([here.lat,here.lon],{icon:carIcon(),zIndexOffset:900}).addTo(map);
+    updHeading(c);carHeading=NAV.heading;camTarget(here.lat,here.lon,NAV.heading||0);
   }catch(e){} // Kartenanzeige darf das Zählen nie stoppen
   if(!M.from){M.from=here;reverse(here.lat,here.lon).then(r=>{if(r&&M)M.fromLabel=r.title}).catch(()=>{})}
   const acc=c.accuracy||50;
@@ -2174,10 +2184,10 @@ function gpsWatchdog(){
 }
 function meterUI(on){
   document.body.classList.toggle('meter',on);
-  if(!on)setFree(false);
+  if(!on){setFree(false);if(!NAV.on){camStop();setHeadup(false)}}
   keepAwake(on||NAV.on);
   if(on){
-    mFollow=true;setFree(false);
+    mFollow=true;setFree(false);NAV.zoomed=false;NAV.hdAt=null;if(!NAV.on)NAV.heading=carHeading||0;
     if(!NAV.on&&map.getZoom()<16){const g=lastGps||(M&&M.last);if(g)map.setView([g.lat,g.lon],16,{animate:false})}
     if(idleWatch===null)startIdleWatch();
     if(!mTimer)mTimer=setInterval(()=>{mTickTime();mRender();mSave();gpsWatchdog()},1000);
