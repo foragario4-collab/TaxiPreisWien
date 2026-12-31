@@ -435,7 +435,7 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .nav-top,.nav-bot,.nav-center{display:none}
 body.nav .sheet,body.nav .top{display:none}
 body.nav .nav-top,body.nav .nav-bot{display:flex}
-body.nav.free .nav-center{display:grid}
+body.nav.free .nav-center,body.meter.free .nav-center{display:grid}
 body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 .nav-top{position:fixed;z-index:8;top:calc(env(safe-area-inset-top) + 10px);left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));max-width:560px;margin:0 auto;align-items:center;gap:14px;padding:14px 18px 14px 14px;border-radius:22px;background:#15171a;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.3)}
 .nav-ico{flex:none;width:60px;height:60px;border-radius:16px;background:rgba(255,255,255,.1);display:grid;place-items:center}
@@ -775,6 +775,27 @@ function net(u,o,ms){
 }
 // Letzter GPS-Punkt, unabhängig vom eingetippten Abholort
 let lastGps=null,lastTickAt=0;
+// Auto bleibt in der Mitte, die Karte fährt mit. Wer die Karte verschiebt, schaut sich frei um –
+// der Standort-Knopf holt das Auto zurück, beim Weiterfahren passiert das nach 10 Sekunden von selbst.
+let idleFollow=true,lastTouch=0,touchGps=null;
+function setFree(on){
+  document.body.classList.toggle('free',on);
+  if(!on)return;
+  const r=$(NAV.on?'navBot':'meter').getBoundingClientRect();
+  if(r.height)$('navCenter').style.bottom=Math.round(innerHeight-r.top+14)+'px';
+}
+function recenter(){
+  setFree(false);
+  if(NAV.on){
+    NAV.follow=true;
+    if(NAV.last){map.setView([NAV.last.lat,NAV.last.lon],Math.max(map.getZoom(),16),{animate:false});navFollow(NAV.last.lat,NAV.last.lon)}
+  }else if(M&&!M.done){mFollow=true;const g=lastGps||M.last;if(g)centerVisible(g.lat,g.lon,Math.max(map.getZoom(),16))}
+  else{idleFollow=true;if(state.from&&state.from.gps)centerVisible(state.from.lat,state.from.lon,Math.max(map.getZoom(),16))}
+}
+function autoRecenter(){
+  const off=NAV.on?!NAV.follow:(M&&!M.done)?!mFollow:(!idleFollow&&!state.to);
+  if(off&&Date.now()-lastTouch>10000&&touchGps&&lastGps&&distM(touchGps,lastGps)>30)recenter();
+}
 const refPos=()=>state.from||lastGps;
 // Kurzer Hinweis, der auch während der Fahrt sichtbar ist
 let flashT=null;
@@ -1091,7 +1112,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 function placeMarkers(){
   if(fromMarker){map.removeLayer(fromMarker);fromMarker=null}
   if(toMarker){map.removeLayer(toMarker);toMarker=null}
-  if(state.from){fromMarker=L.marker([state.from.lat,state.from.lon],{icon:state.from.gps?carIcon():pickIcon,zIndexOffset:500}).addTo(map);if(state.from.gps)turnCar(fromMarker)}
+  if(state.from){fromMarker=L.marker([state.from.lat,state.from.lon],{icon:state.from.gps?carIcon():pickIcon,zIndexOffset:500}).addTo(map);if(state.from.gps){turnCar(fromMarker);glide(fromMarker)}}
   if(state.to)toMarker=L.marker([state.to.lat,state.to.lon],{icon:goalIcon}).addTo(map);
 }
 // Punkt in die Mitte des freien Kartenbereichs setzen (nicht hinter Kopfzeile oder Preiskarte)
@@ -1113,6 +1134,7 @@ function centerVisible(lat,lon,zoom,smooth){
 }
 function clearRoute(){
   if(routeLine){map.removeLayer(routeLine);map.removeLayer(routeCasing);routeLine=routeCasing=null}
+  if(!state.to)idleFollow=true;
   lastRoute=null;$('result').classList.remove('show');updateLists();
 }
 
@@ -1450,7 +1472,7 @@ async function route(quiet){
       toAirport:distM(state.to,AIRPORT)<2500||distM(state.to,{lat:48.1103,lon:16.5697})<2500,...splitKm(gc)};
     showPrice();if(!quiet)setMsg('');
     const wide=innerWidth>=600;
-    if(skipFit){skipFit=false}else map.fitBounds(routeLine.getBounds(),wide?{paddingTopLeft:[460,90],paddingBottomRight:[40,40]}:{paddingTopLeft:[40,90],paddingBottomRight:[40,$('sheet').offsetHeight+30]});
+    if(skipFit||quiet){skipFit=false}else{idleFollow=false;map.fitBounds(routeLine.getBounds(),wide?{paddingTopLeft:[460,90],paddingBottomRight:[40,40]}:{paddingTopLeft:[40,90],paddingBottomRight:[40,$('sheet').offsetHeight+30]});}
     addHistory();
   }catch(e){
     if(my!==routeSeq)return;
@@ -1597,6 +1619,7 @@ $('swap').addEventListener('click',()=>{
   placeMarkers();route();
 });
 $('locate').addEventListener('click',()=>{
+  idleFollow=true;
   if(state.from&&state.from.gps){centerVisible(state.from.lat,state.from.lon,16)}
   locate(true);
 });
@@ -1977,7 +2000,7 @@ $('navView').addEventListener('click',()=>{
 });
 // Karte berühren in der gedrehten Ansicht → frei verschieben (Norden oben), Zentrieren-Knopf holt zurück
 $('map').addEventListener('pointerdown',()=>{
-  if(NAV.on&&document.body.classList.contains('headup')){NAV.follow=false;setHeadup(false);document.body.classList.add('free')}
+  if(NAV.on&&document.body.classList.contains('headup')){NAV.follow=false;setHeadup(false);setFree(true)}
 },true);
 viewIcon();
 addEventListener('resize',()=>{fitText($('pbig'));fitText($('billPrice'))});
@@ -2049,8 +2072,12 @@ async function startPendingTrip(){
   if(lastRoute)startNav();
 }
 $('navMute').addEventListener('click',()=>{NAV.voice=!NAV.voice;store.data.voice=NAV.voice;store.save();muteIcon();if(!NAV.voice)hush();else say('Sprachansage an')});
-$('navCenter').addEventListener('click',()=>{NAV.follow=true;document.body.classList.remove('free');if(NAV.last){map.setView([NAV.last.lat,NAV.last.lon],17,{animate:false});navFollow(NAV.last.lat,NAV.last.lon)}});
-map.on('dragstart',()=>{if(NAV.on){NAV.follow=false;document.body.classList.add('free')}});
+$('navCenter').addEventListener('click',recenter);
+map.on('dragstart',()=>{
+  if(NAV.on)NAV.follow=false;else if(M&&!M.done)mFollow=false;else{idleFollow=false;return}
+  setFree(true);
+});
+['pointerdown','pointermove','wheel'].forEach(n=>$('map').addEventListener(n,()=>{lastTouch=Date.now();touchGps=lastGps},{capture:true,passive:true}));
 
 /* ---------- Taxameter (live) ---------- */
 // Weg- und Zeittarif laufen gleichzeitig; Tag/Nacht wechselt automatisch; ab Stadtgrenze doppelt
@@ -2116,7 +2143,7 @@ function mOnPos(pos){
   if(!navOn)try{
     if(!mMarker){mMarker=L.marker([here.lat,here.lon],{icon:carIcon(),zIndexOffset:900}).addTo(map);glide(mMarker)}else mMarker.setLatLng([here.lat,here.lon]);
     if(M.last&&distM(M.last,here)>6)turnCar(mMarker,bearing(M.last,here));else turnCar(mMarker);
-    if(mFollow)centerVisible(here.lat,here.lon,Math.max(map.getZoom(),16),true);
+    if(mFollow&&!document.body.classList.contains('zooming'))centerVisible(here.lat,here.lon,map.getZoom(),true);
   }catch(e){} // Kartenanzeige darf das Zählen nie stoppen
   if(!M.from){M.from=here;reverse(here.lat,here.lon).then(r=>{if(r&&M)M.fromLabel=r.title}).catch(()=>{})}
   const acc=c.accuracy||50;
@@ -2146,9 +2173,11 @@ function gpsWatchdog(){
 }
 function meterUI(on){
   document.body.classList.toggle('meter',on);
+  if(!on)setFree(false);
   keepAwake(on||NAV.on);
   if(on){
-    mFollow=true;
+    mFollow=true;setFree(false);
+    if(!NAV.on&&map.getZoom()<16){const g=lastGps||(M&&M.last);if(g)map.setView([g.lat,g.lon],16,{animate:false})}
     if(idleWatch===null)startIdleWatch();
     if(!mTimer)mTimer=setInterval(()=>{mTickTime();mRender();mSave();gpsWatchdog()},1000);
   }else{
@@ -2494,8 +2523,7 @@ $('rows').addEventListener('click',e=>{if(e.target.closest('#pReset')&&lastRoute
 $('priceBtn').addEventListener('click',()=>{if(lpDone){lpDone=false;return}if(lastRoute)startNav()});
 $('priceBtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(lastRoute)startNav()}});
 $('meterFree').addEventListener('click',()=>meterStart({}));
-map.on('dragstart',()=>{if(document.body.classList.contains('meter'))mFollow=false});
-map.on('click',()=>{if(document.body.classList.contains('meter')&&!document.body.classList.contains('nav')&&mMarker){mFollow=true;const p=mMarker.getLatLng();centerVisible(p.lat,p.lng,16)}});
+map.on('click',()=>{if(document.body.classList.contains('meter')&&!document.body.classList.contains('nav')&&mMarker)recenter()});
 /* Stornieren: Fahrt verwerfen, nichts wird gespeichert */
 function armBtn(b,txt,orig,fn){
   if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent=txt;setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent=orig}},3000);return}
@@ -2556,6 +2584,7 @@ function onIdlePos(p){
   if(first||!$('from').value)$('from').value=state.from.label;
   if(fromMarker){fromMarker.setLatLng([here.lat,here.lon]);turnCar(fromMarker)}else placeMarkers();
   if(first){if(!state.to)centerVisible(here.lat,here.lon,16);setMsg('')}
+  else if(idleFollow&&!/zooming|kb-open/.test(document.body.className))centerVisible(here.lat,here.lon,map.getZoom(),true);
   const now=Date.now();
   // seit der letzten Adress-Abfrage mehr als 60 m gefahren → Adresse aktualisieren
   if((!lastRevPos||distM(lastRevPos,here)>60)&&now-lastRevAt>15000){
@@ -2571,6 +2600,7 @@ function gpsTick(p){
   try{onIdlePos(p)}catch(e){}
   try{if(NAV.on)onPos(p)}catch(e){}
   try{if(M&&!M.done)mOnPos(p)}catch(e){}
+  try{autoRecenter()}catch(e){}
 }
 function gpsErr(err){
   if(!NAV.on||NAV.last)return;
