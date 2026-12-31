@@ -2141,6 +2141,7 @@ function mOnPos(pos){
   const c=pos.coords,now=Date.now(),here={lat:c.latitude,lon:c.longitude};
   const navOn=document.body.classList.contains('nav');
   if(!navOn)try{
+    if(fromMarker&&state.from&&state.from.gps){map.removeLayer(fromMarker);fromMarker=null}   // nur ein Auto auf der Karte
     if(!mMarker){mMarker=L.marker([here.lat,here.lon],{icon:carIcon(),zIndexOffset:900}).addTo(map);glide(mMarker)}else mMarker.setLatLng([here.lat,here.lon]);
     if(M.last&&distM(M.last,here)>6)turnCar(mMarker,bearing(M.last,here));else turnCar(mMarker);
     if(mFollow&&!document.body.classList.contains('zooming'))centerVisible(here.lat,here.lon,map.getZoom(),true);
