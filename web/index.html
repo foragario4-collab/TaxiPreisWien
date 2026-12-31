@@ -277,6 +277,7 @@ body.air #mtrEnd{grid-area:btn;width:100%}
 .help-btn svg{width:22px;height:22px}
 .flash{position:fixed;z-index:30;left:50%;top:42%;transform:translate(-50%,-50%);max-width:80vw;padding:11px 18px;border-radius:20px;background:rgba(20,20,22,.92);color:#fff;font:600 15px Inter,system-ui,sans-serif;text-align:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,visibility .2s}
 .flash.show{opacity:1;visibility:visible}
+#onYes{background:#22a94f;color:#fff}#onYes.off{background:#e5342b}
 /* Bezahl-Animation */
 #payFx{z-index:60}
 .pf-box{text-align:center;padding:24px 22px calc(18px + env(safe-area-inset-bottom))!important;max-width:420px}
@@ -457,10 +458,11 @@ body.nav .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 96px)}
 .nav-top,.nav-bot,.mtr,.nav-view,.nav-center,.top{transform:translateZ(0);-webkit-backface-visibility:hidden;backface-visibility:hidden}
 body.nav .glass,body.meter .glass{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--solid)!important}
 /* Ansicht: Fahrtrichtung oben (Karte dreht sich) */
-.nav-view{position:fixed;z-index:8;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 112px);display:none;font-weight:800;font-size:15px;color:var(--ink)}
-body.nav .nav-view,body.meter .nav-view{display:grid}
+.nav-view{position:fixed;z-index:8;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 112px);display:grid;font-weight:800;font-size:15px;color:var(--ink)}
+body:not(.nav) .nav-view{z-index:5;top:calc(env(safe-area-inset-top) + 128px)!important}
+.kb-open .nav-view{display:none}
 body.meter:not(.nav) .nav-view{top:calc(env(safe-area-inset-top) + 12px)!important}
-.nav-view,body.nav .nav-view.glass,body.meter .nav-view.glass{background:#000!important;border:1.5px solid rgba(255,255,255,.28);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+body .nav-view.glass,body.nav .nav-view.glass,body.meter .nav-view.glass{background:#000!important;border:1.5px solid rgba(255,255,255,.28);box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .nav-view .cmp{width:44px;height:44px;transition:none;display:block}
 .nav-view .c-n,.nav-view.north .c-h{display:none}
 .nav-view.north .c-n{display:block}
@@ -737,6 +739,14 @@ body.headup.zooming #map{transition:none}
   </div>
 </div>
 
+<div class="dlg" id="onDlg" role="dialog" aria-labelledby="onDlgT">
+  <div class="box">
+    <h2 id="onDlgT"></h2>
+    <p id="onDlgP" style="white-space:normal;overflow:visible"></p>
+    <div class="actions"><button class="btn" id="onNo">Abbrechen</button><button class="btn primary" id="onYes"></button></div>
+  </div>
+</div>
+
 <div class="dlg" id="upd">
   <div class="box">
     <h2 id="updTitle">Update verfügbar</h2>
@@ -793,9 +803,9 @@ function recenter(){
   setFree(false);
   if(NAV.on){
     NAV.follow=true;
-    if(NAV.last){map.setView([NAV.last.lat,NAV.last.lon],Math.max(map.getZoom(),16),{animate:false});navFollow(NAV.last.lat,NAV.last.lon)}
-  }else if(M&&!M.done){mFollow=true;const g=CAM.disp||lastGps||M.last;if(g){map.setView([g.lat,g.lon],Math.max(map.getZoom(),16),{animate:false});navFollow(g.lat,g.lon)}}
-  else{idleFollow=true;if(state.from&&state.from.gps)centerVisible(state.from.lat,state.from.lon,Math.max(map.getZoom(),16))}
+    if(NAV.last){map.setView([NAV.last.lat,NAV.last.lon],Math.max(map.getZoom(),16),{animate:false});if(CAM.disp)CAM.disp.oy=camOff();navFollow(NAV.last.lat,NAV.last.lon)}
+  }else if(M&&!M.done){mFollow=true;const g=CAM.disp||lastGps||M.last;if(g){map.setView([g.lat,g.lon],Math.max(map.getZoom(),16),{animate:false});if(CAM.disp)CAM.disp.oy=camOff();navFollow(g.lat,g.lon)}}
+  else{idleFollow=true;if(state.from&&state.from.gps)homeView(state.from.lat,state.from.lon,Math.max(map.getZoom(),16))}
 }
 function autoRecenter(){
   const off=NAV.on?!NAV.follow:(M&&!M.done)?!mFollow:(!idleFollow&&!state.to);
@@ -1159,14 +1169,14 @@ function locate(force){
   if(!navigator.geolocation){setMsg('Standort wird nicht unterstützt – bitte Abholort eintippen.',true);return}
   navigator.geolocation.getCurrentPosition(async p=>{
     const lat=p.coords.latitude,lon=p.coords.longitude;
-    const hd=p.coords.heading;if(typeof hd==='number'&&isFinite(hd))carHeading=hd;
+    const hd=p.coords.heading;if(typeof hd==='number'&&isFinite(hd)&&(p.coords.speed||0)>1)carHeading=NAV.heading=hd;
     lastGps={lat,lon};
     if(fromManual||NAV.on||M)return;     // inzwischen getippt oder Fahrt gestartet
     const old=!force&&state.from&&state.from.gps?state.from.label:'Mein Standort';
     state.from={lat,lon,label:old,gps:true};
     $('from').value=old;
     placeMarkers();
-    setMsg('');if(!state.to||force){centerVisible(lat,lon,16);if(state.to)skipFit=true}
+    setMsg('');if(!state.to||force){homeView(lat,lon,16);if(state.to)skipFit=true}
     route(!force&&!!lastRoute);
     try{const r=await reverse(lat,lon);if(r&&state.from&&state.from.gps){state.from.label=r.title;lastRevAt=Date.now();lastRevPos={lat,lon};$('from').value=r.title}}catch(e){}
   },err=>{
@@ -1358,6 +1368,7 @@ function setPlace(field,p){
 
 map.on('click',async e=>{
   if(document.body.classList.contains('nav')||document.body.classList.contains('meter'))return;
+  if(skipTap){skipTap=false;return}
   const {lat,lng}=e.latlng;
   setPlace('to',{lat,lon:lng,label:'Gewählter Punkt'});
   try{const r=await reverse(lat,lng);if(r&&state.to&&state.to.lat===lat){state.to.label=r.title;state.to.sub=r.sub;$('to').value=r.title;addHistory()}}catch(err){}
@@ -1477,7 +1488,7 @@ async function route(quiet){
       toAirport:distM(state.to,AIRPORT)<2500||distM(state.to,{lat:48.1103,lon:16.5697})<2500,...splitKm(gc)};
     showPrice();if(!quiet)setMsg('');
     const wide=innerWidth>=600;
-    if(skipFit||quiet){skipFit=false}else{idleFollow=false;map.fitBounds(routeLine.getBounds(),wide?{paddingTopLeft:[460,90],paddingBottomRight:[40,40]}:{paddingTopLeft:[40,90],paddingBottomRight:[40,$('sheet').offsetHeight+30]});}
+    if(skipFit||quiet){skipFit=false}else{idleFollow=false;setHeadup(false);map.fitBounds(routeLine.getBounds(),wide?{paddingTopLeft:[460,90],paddingBottomRight:[40,40]}:{paddingTopLeft:[40,90],paddingBottomRight:[40,$('sheet').offsetHeight+30]});}
     addHistory();
   }catch(e){
     if(my!==routeSeq)return;
@@ -1597,7 +1608,7 @@ $('dlgOk').addEventListener('click',()=>{
 });
 $('dlgName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('dlgOk').click()}});
 $('saveBtn').addEventListener('click',openDlg);
-$('newBtn').addEventListener('click',()=>{clearTimeout(timer);seq++;routeSeq++;$('sugg').innerHTML='';setMsg('');state.to=null;$('to').value='';placeMarkers();clearRoute();if(state.from)centerVisible(state.from.lat,state.from.lon,15);$('to').focus()});
+$('newBtn').addEventListener('click',()=>{clearTimeout(timer);seq++;routeSeq++;$('sugg').innerHTML='';setMsg('');state.to=null;$('to').value='';placeMarkers();clearRoute();if(state.from)homeView(state.from.lat,state.from.lon,15);$('to').focus()});
 
 function updateLists(){
   const has=$('result').classList.contains('show');
@@ -1625,7 +1636,7 @@ $('swap').addEventListener('click',()=>{
 });
 $('locate').addEventListener('click',()=>{
   idleFollow=true;
-  if(state.from&&state.from.gps){centerVisible(state.from.lat,state.from.lon,16)}
+  if(state.from&&state.from.gps){homeView(state.from.lat,state.from.lon,16)}
   locate(true);
 });
 
@@ -1907,13 +1918,29 @@ function onPos(pos){
 const MAPEL=document.getElementById('map');
 const CAM={from:null,to:null,t0:0,dur:1000,disp:null,raf:0,rot:0,lastFix:0,vh:innerHeight,tf:''};
 addEventListener('resize',()=>{CAM.vh=innerHeight});
+const camMode=()=>NAV.on?'nav':(M&&!M.done)?'meter':(!M&&state.from&&state.from.gps)?'idle':'';
+// Wo steht das Auto am Bildschirm? Abstand zur Bildschirmmitte in Pixeln (+ = weiter unten)
+function camOff(){
+  if(camMode()!=='idle')return navView()==='head'?CAM.vh*0.2:0;
+  const top=document.querySelector('.top').getBoundingClientRect().bottom,sh=$('sheet').getBoundingClientRect();
+  if(innerWidth>=600&&sh.right<innerWidth*0.6)return 0;
+  return (Math.max(0,top)+Math.max(top+80,Math.min(innerHeight,sh.top)))/2-innerHeight/2;
+}
+// Startseite: Auto sofort in die Mitte des freien Kartenbereichs
+function homeView(lat,lon,z){
+  if(!idleFollow||camMode()!=='idle'){setHeadup(false);centerVisible(lat,lon,z);return}
+  map.setView([lat,lon],z||map.getZoom(),{animate:false});NAV.zoomed=true;
+  const d={lat,lon,h:carHeading||0,oy:camOff()};
+  CAM.disp=d;CAM.from={...d};CAM.to={...d};CAM.t0=performance.now();CAM.dur=1;
+  camFollow(d);if(!CAM.raf)CAM.raf=requestAnimationFrame(camFrame);
+}
 function camTarget(lat,lon,h){
-  const now=performance.now();
-  if(!CAM.disp)CAM.disp={lat,lon,h};
+  const now=performance.now(),oy=camOff();
+  if(!CAM.disp)CAM.disp={lat,lon,h,oy};
   CAM.from={...CAM.disp};
   // Richtung auf dem kürzesten Weg (359° → 1° dreht 2°, nicht 358°)
   const dh=((h-CAM.from.h)%360+540)%360-180;
-  CAM.to={lat,lon,h:CAM.from.h+dh};
+  CAM.to={lat,lon,h:CAM.from.h+dh,oy};
   CAM.dur=CAM.lastFix?Math.min(1800,Math.max(400,(now-CAM.lastFix)*1.1)):600;
   CAM.lastFix=now;CAM.t0=now;
   if(!CAM.raf)CAM.raf=requestAnimationFrame(camFrame);
@@ -1921,11 +1948,11 @@ function camTarget(lat,lon,h){
 function camStop(){if(CAM.raf)cancelAnimationFrame(CAM.raf);CAM.raf=0;CAM.from=CAM.to=CAM.disp=null;CAM.lastFix=0;CAM.rot=0;CAM.tf='';MAPEL.style.transform=''}
 function camFrame(now){
   CAM.raf=0;
-  const mOn=!NAV.on&&M&&!M.done;
-  if(!(NAV.on||mOn)||!CAM.to)return;
-  const mk=NAV.on?NAV.marker:mMarker;
+  const md=camMode();
+  if(!md||!CAM.to)return;
+  const mk=md==='nav'?NAV.marker:md==='meter'?mMarker:fromMarker;
   const k=Math.min(1,(now-CAM.t0)/CAM.dur),a=CAM.from,b=CAM.to;
-  const d={lat:a.lat+(b.lat-a.lat)*k,lon:a.lon+(b.lon-a.lon)*k,h:a.h+(b.h-a.h)*k};
+  const d={lat:a.lat+(b.lat-a.lat)*k,lon:a.lon+(b.lon-a.lon)*k,h:a.h+(b.h-a.h)*k,oy:a.oy+(b.oy-a.oy)*k};
   CAM.disp=d;
   try{
     if(mk){
@@ -1933,7 +1960,7 @@ function camFrame(now){
       const el=mk.getElement();
       if(el){if(el.classList.contains('glide'))el.classList.remove('glide');const c=el.firstChild;if(c){const t='rotate('+d.h.toFixed(1)+'deg)';if(c.__t!==t){c.__t=t;c.style.transition='none';c.style.transform=t}}}
     }
-    if(NAV.on?NAV.follow:mFollow)camFollow(d);
+    if(md==='nav'?NAV.follow:md==='meter'?mFollow:idleFollow&&!document.body.classList.contains('kb-open'))camFollow(d);
   }catch(e){}
   // Steht das Auto, ruht auch die Kamera (spart Akku und Hitze) – der nächste GPS-Punkt startet sie wieder
   if(k<1){CAM.raf=requestAnimationFrame(camFrame);return}
@@ -1945,11 +1972,11 @@ function camFollow(d){
   if(document.body.classList.contains('zooming'))return;   // nicht gegen die zoomenden Finger arbeiten
   if(!NAV.zoomed){NAV.zoomed=true;if(map.getZoom()<16)map.setView([d.lat,d.lon],16,{animate:false})}
   let p=map.latLngToContainerPoint([d.lat,d.lon]);
+  const r=head?d.h*Math.PI/180:0;p=p.add([Math.sin(r)*d.oy,-Math.cos(r)*d.oy]);
   if(head){
-    // Karte dreht sich mit, Auto im unteren Drittel
+    // Karte dreht sich mit
     CAM.rot=-d.h;const tf='translate(-50%,-50%) rotate('+CAM.rot.toFixed(2)+'deg)';
     if(tf!==CAM.tf){CAM.tf=tf;MAPEL.style.transform=tf}
-    const off=CAM.vh*0.2,r=d.h*Math.PI/180;p=p.add([Math.sin(r)*off,-Math.cos(r)*off]);
   }else if(CAM.rot){CAM.rot=0;CAM.tf='';MAPEL.style.transform=''}
   compass();
   const sz=map.getSize(),dx=p.x-sz.x/2,dy=p.y-sz.y/2;
@@ -2010,8 +2037,13 @@ $('navView').addEventListener('click',()=>{
   flash(navView()==='head'?'Fahrtrichtung oben':'Norden oben');
 });
 // Karte berühren in der gedrehten Ansicht → frei verschieben (Norden oben), Zentrieren-Knopf holt zurück
+let skipTap=false;
 $('map').addEventListener('pointerdown',()=>{
-  if(document.body.classList.contains('headup')){if(NAV.on)NAV.follow=false;else mFollow=false;setHeadup(false);setFree(true)}
+  skipTap=false;
+  if(!document.body.classList.contains('headup'))return;
+  const md=camMode();
+  if(md==='nav')NAV.follow=false;else if(md==='meter')mFollow=false;else{idleFollow=false;skipTap=true}
+  setHeadup(false);if(md!=='idle')setFree(true);
 },true);
 viewIcon();
 addEventListener('resize',()=>{fitText($('pbig'));fitText($('billPrice'))});
@@ -2272,7 +2304,7 @@ function resetAfterTrip(){
   if(lastGps){fromManual=false;state.from={...lastGps,label:'Mein Standort',gps:true};$('from').value='Mein Standort';lastRevAt=0;lastRevPos=null}
   state.to=null;$('to').value='';
   placeMarkers();clearRoute();updateLists();
-  if(state.from&&state.from.gps)centerVisible(state.from.lat,state.from.lon,15);
+  if(state.from&&state.from.gps)homeView(state.from.lat,state.from.lon,16);
 }
 // „Beenden“ = vereinbarter Preis reicht; „Bezahlen“ = Taxameter liegt drüber (oder kein Preis vereinbart)
 function endTrip(){
@@ -2555,7 +2587,7 @@ document.querySelectorAll('[data-storno]').forEach(b=>b.addEventListener('click'
 window.__back=function(){
   if($('order').classList.contains('show')){hideOrder();return true}
   if($('payFx').classList.contains('open')){if($('payFx').classList.contains('done')){closePayFx();finishBill()}else $('pfBack').click();return true}
-  const closable=['help','prof','dlg','upd'];
+  const closable=['onDlg','help','prof','dlg','upd'];
   for(const id of closable){if($(id).classList.contains('open')){if(id==='prof')closeMenu();else $(id).classList.remove('open');return true}}
   if($('bill').classList.contains('open')||$('endDlg').classList.contains('open'))return true;
   if($('sugg').children.length){$('sugg').innerHTML='';if(document.activeElement)document.activeElement.blur();return true}
@@ -2588,14 +2620,12 @@ function onIdlePos(p){
   if(c.accuracy>150)return;
   if(fromManual||(state.from&&!state.from.gps))return; // Abholort wird/wurde von Hand gesetzt
   const first=!state.from;
-  const moved=state.from?distM(state.from,here):1e9;
-  if(typeof c.heading==='number'&&isFinite(c.heading)&&(c.speed||0)>1)carHeading=c.heading;
-  else if(state.from&&moved>8)carHeading=bearing(state.from,here);
+  updHeading(c);carHeading=NAV.heading||0;
   state.from={lat:here.lat,lon:here.lon,label:state.from?state.from.label:'Mein Standort',gps:true};
   if(first||!$('from').value)$('from').value=state.from.label;
-  if(fromMarker){fromMarker.setLatLng([here.lat,here.lon]);turnCar(fromMarker)}else placeMarkers();
-  if(first){if(!state.to)centerVisible(here.lat,here.lon,16);setMsg('')}
-  else if(idleFollow&&!/zooming|kb-open/.test(document.body.className))centerVisible(here.lat,here.lon,map.getZoom(),true);
+  if(!fromMarker)placeMarkers();
+  if(first){if(!state.to)homeView(here.lat,here.lon,16);setMsg('')}
+  camTarget(here.lat,here.lon,carHeading);
   const now=Date.now();
   // seit der letzten Adress-Abfrage mehr als 60 m gefahren → Adresse aktualisieren
   if((!lastRevPos||distM(lastRevPos,here)>60)&&now-lastRevAt>15000){
@@ -2738,9 +2768,23 @@ markFun();
 function markDemo(){const v=store.data.demo===false?'off':'on';[...$('setDemo').children].forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   $('onPill').classList.toggle('off',v==='off');$('onTxt').textContent=v==='on'?'Fahrten suchen':'Offline'}
 function setOnline(on){store.data.demo=on;store.save();markDemo();if(on)queueNextOrder();else{clearTimeout(nextOrderT);$('order').classList.remove('show')}}
-$('onPill').addEventListener('click',()=>{setOnline(store.data.demo===false);try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}});
+// Vor dem Wechsel immer nachfragen
+let askOn=false;
+function askOnline(on){
+  if(on===(store.data.demo!==false))return;
+  askOn=on;
+  $('onDlgT').textContent=on?'Online gehen?':'Offline gehen?';
+  $('onDlgP').textContent=on?'Bist du sicher? Ab jetzt bekommst du wieder Fahrten vorgeschlagen.':'Bist du sicher? Du bekommst dann keine Fahrten mehr, bis du wieder online gehst.';
+  $('onYes').textContent=on?'Online gehen':'Offline gehen';$('onYes').classList.toggle('off',!on);
+  $('onDlg').classList.add('open');
+}
+const closeAsk=()=>$('onDlg').classList.remove('open');
+$('onPill').addEventListener('click',()=>askOnline(store.data.demo===false));
+$('onNo').addEventListener('click',closeAsk);
+$('onDlg').addEventListener('click',e=>{if(e.target===$('onDlg'))closeAsk()});
+$('onYes').addEventListener('click',()=>{closeAsk();setOnline(askOn);flash(askOn?'Du bist online':'Du bist offline');try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}});
 markDemo();
-$('setDemo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setOnline(b.dataset.v==='on')});
+$('setDemo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;askOnline(b.dataset.v==='on')});
 $('brand').addEventListener('click',markDemo);
 
 /* Blauer Knopf: wieder den eigenen Standort als Abholort */
